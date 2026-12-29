@@ -1,0 +1,221 @@
+import { ArrowRight, CheckCircle2, Coins, Map, RotateCcw, Sparkles, Star, Users, XCircle } from 'lucide-react'
+import { useState } from 'react'
+import { MAX_STAGE } from '../data/enemies'
+import { UNIT_MAP } from '../data/units'
+import type { StageClearResult } from '../types/game'
+import { UnitPortrait } from './UnitPortrait'
+
+interface StageClearModalProps {
+  result: StageClearResult
+  onNextStage: (nextStage: number) => void
+  onRetryStage: (stage: number) => void
+  onOpenWorldMap: () => void
+  onOpenDeck: () => void
+}
+
+export function StageClearModal({
+  result,
+  onNextStage,
+  onRetryStage,
+  onOpenWorldMap,
+  onOpenDeck,
+}: StageClearModalProps) {
+  const [unlockIdx, setUnlockIdx] = useState(0)
+  const showingUnlockFanfare = unlockIdx < result.newlyUnlockedUnits.length
+  const currentUnlockId = showingUnlockFanfare ? result.newlyUnlockedUnits[unlockIdx] : null
+  const currentUnlockUnit = currentUnlockId ? UNIT_MAP[currentUnlockId] : null
+
+  if (showingUnlockFanfare && currentUnlockUnit) {
+    const autoEquipped = result.autoEquippedUnits.includes(currentUnlockUnit.id)
+    return (
+      <div
+        id="guardian-unlock-fanfare"
+        className="safe-shell fixed inset-0 z-50 flex items-center justify-center bg-[#090f1e]/90 p-4 backdrop-blur-sm"
+      >
+        <div className="animate-modal-pop hud-panel relative flex w-full max-w-md flex-col items-center overflow-hidden rounded-3xl border-2 border-amber-300/80 p-6 text-center shadow-[0_0_55px_rgba(251,191,36,0.45)]">
+          {/* Golden Magic Circle Glow Backdrop */}
+          <div className="pointer-events-none absolute top-8 h-52 w-52 animate-spin rounded-full border-4 border-dashed border-amber-300/45" style={{ animationDuration: '14s' }} />
+          <div className="pointer-events-none absolute top-14 h-40 w-40 rounded-full bg-radial from-amber-300/40 via-amber-400/15 to-transparent blur-md" />
+
+          <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-amber-200/70 bg-amber-500/25 px-3 py-1 text-xs font-extrabold text-amber-100">
+            <Sparkles className="h-3.5 w-3.5 text-amber-200" />
+            <span>STAGE {result.stage} 돌파 기념!</span>
+          </div>
+
+          <h2 className="font-display relative z-10 mt-3 text-2xl text-amber-100 drop-shadow sm:text-3xl">
+            새로운 수호신 [{currentUnlockUnit.name}] 합류!
+          </h2>
+          <p className="relative z-10 mt-0.5 text-xs font-bold text-sky-200">
+            {currentUnlockUnit.rarityLabel} · {currentUnlockUnit.title}
+          </p>
+
+          <div className="relative z-10 my-4 flex h-36 w-36 items-center justify-center rounded-full border-2 border-amber-200/60 bg-[#121e36]/80 shadow-inner">
+            <UnitPortrait unitId={currentUnlockUnit.id} size={112} animated />
+          </div>
+
+          <p className="relative z-10 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs leading-relaxed text-slate-200">
+            {currentUnlockUnit.specialDesc}
+          </p>
+
+          {autoEquipped && (
+            <div className="relative z-10 mt-2.5 inline-flex items-center gap-1 rounded-full border border-emerald-300/60 bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-200">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>빈 덱 슬롯에 자동으로 편성되었습니다!</span>
+            </div>
+          )}
+
+          <button
+            id="btn-confirm-unlock"
+            type="button"
+            onClick={() => setUnlockIdx((i) => i + 1)}
+            className="relative z-10 mt-4 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 py-2.5 font-display text-lg text-white shadow-lg transition hover:brightness-110 active:scale-95"
+          >
+            <Sparkles className="h-5 w-5" />
+            <span>환영하기!</span>
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      id="stage-clear-modal"
+      className="safe-shell fixed inset-0 z-40 flex items-center justify-center bg-[#0b1324]/85 p-3 backdrop-blur-xs sm:p-5"
+    >
+      <div className="animate-modal-pop hud-panel max-h-[94dvh] w-full max-w-lg overflow-y-auto rounded-3xl p-5 text-center game-scroll sm:p-6">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/60 bg-emerald-500/20 px-3 py-1 text-xs font-extrabold text-emerald-200">
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>STAGE {result.stage} 승리!</span>
+        </div>
+
+        <h2 className="font-display mt-2 text-2xl text-amber-100 sm:text-3xl">
+          {result.stage === MAX_STAGE ? '최종장 어둠의 문 완전 정복!' : '어둠의 문 파괴 성공!'}
+        </h2>
+
+        {/* 3-Star Rating Display */}
+        <div className="my-3 flex items-center justify-center gap-3">
+          {[1, 2, 3].map((idx) => (
+            <Star
+              key={idx}
+              className={`h-10 w-10 transition-transform sm:h-12 sm:w-12 ${
+                idx <= result.stars
+                  ? 'scale-110 fill-yellow-300 text-yellow-200 drop-shadow-[0_0_12px_rgba(253,224,71,0.7)]'
+                  : 'fill-slate-800 text-slate-600'
+              }`}
+            />
+          ))}
+        </div>
+
+        {/* Star Condition Checklist */}
+        <div className="flex flex-col gap-1.5 rounded-2xl border border-white/10 bg-[#111c32] p-3 text-left text-xs">
+          <div className="flex items-center justify-between text-emerald-200">
+            <span className="flex items-center gap-1.5 font-bold">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              ★1. 스테이지 승리 (적 기지 파괴)
+            </span>
+            <span className="font-extrabold">달성</span>
+          </div>
+
+          <div
+            className={`flex items-center justify-between ${
+              result.star2Hp70 ? 'text-emerald-200' : 'text-slate-400'
+            }`}
+          >
+            <span className="flex items-center gap-1.5 font-bold">
+              {result.star2Hp70 ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              ) : (
+                <XCircle className="h-4 w-4 text-slate-500" />
+              )}
+              ★2. 아군 성소 체력 70% 이상
+            </span>
+            <span className="tabular-nums font-extrabold">{result.sanctuaryHpPct}%</span>
+          </div>
+
+          <div
+            className={`flex items-center justify-between ${
+              result.star3Under90s ? 'text-emerald-200' : 'text-slate-400'
+            }`}
+          >
+            <span className="flex items-center gap-1.5 font-bold">
+              {result.star3Under90s ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              ) : (
+                <XCircle className="h-4 w-4 text-slate-500" />
+              )}
+              ★3. 제한 시간 90초 이내 클리어
+            </span>
+            <span className="tabular-nums font-extrabold">{result.durationSec}초</span>
+          </div>
+        </div>
+
+        {/* Gold & Shard Rewards */}
+        <div className="mt-3 flex items-center justify-center gap-2.5">
+          <div className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-amber-300/50 bg-amber-950/40 px-3 py-2.5">
+            <Coins className="h-5 w-5 text-amber-300" />
+            <div className="text-left">
+              <div className="text-[10px] font-bold text-amber-200/80">
+                {result.isFirstClear ? '최초 클리어 대량 보상' : '반복 파밍 보상'}
+              </div>
+              <div className="font-display text-lg text-amber-200">+{result.goldEarned.toLocaleString()} G</div>
+            </div>
+          </div>
+
+          <div className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-sky-300/40 bg-sky-950/40 px-3 py-2.5">
+            <Sparkles className="h-5 w-5 text-sky-300" />
+            <div className="text-left">
+              <div className="text-[10px] font-bold text-sky-200/80">별조각 획득</div>
+              <div className="font-display text-lg text-sky-200">+{result.shardsEarned} ★</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {result.stage < MAX_STAGE && (
+            <button
+              id="btn-next-stage"
+              type="button"
+              onClick={() => onNextStage(result.stage + 1)}
+              className="col-span-2 flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-amber-500 to-orange-500 py-2.5 font-display text-lg text-white shadow-lg transition hover:brightness-110 active:scale-95"
+            >
+              <span>다음 STAGE {result.stage + 1} 도전</span>
+              <ArrowRight className="h-5 w-5" />
+            </button>
+          )}
+
+          <button
+            id="btn-clear-worldmap"
+            type="button"
+            onClick={onOpenWorldMap}
+            className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-sky-300/50 bg-sky-600/30 py-2 text-xs font-bold text-sky-100 transition hover:bg-sky-500/45 active:scale-95 sm:text-sm"
+          >
+            <Map className="h-4 w-4" />
+            <span>월드맵으로</span>
+          </button>
+
+          <button
+            id="btn-clear-deck"
+            type="button"
+            onClick={onOpenDeck}
+            className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-300/50 bg-amber-500/25 py-2 text-xs font-bold text-amber-100 transition hover:bg-amber-500/40 active:scale-95 sm:text-sm"
+          >
+            <Users className="h-4 w-4" />
+            <span>덱 · 강화</span>
+          </button>
+
+          <button
+            id="btn-clear-retry"
+            type="button"
+            onClick={() => onRetryStage(result.stage)}
+            className="col-span-2 flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800/80 py-1.5 text-xs font-bold text-slate-200 transition hover:bg-slate-700 active:scale-95"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>현재 스테이지 재도전 (★★★ 노리기)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,1283 @@
+import type { GameSimulation } from './simulation'
+import { GROUND_Y, RIFT_X, SANCTUARY_X, WORLD_HEIGHT, WORLD_WIDTH } from './simulation'
+import { drawEnemySprite, drawStarShape, drawUnitSprite, ENEMY_DISPLAY_HEIGHT } from './sprites'
+import { getBackgroundAsset, getBaseAsset, type BaseAssetId } from './unitAssets'
+
+interface SkyTheme {
+  top: string
+  mid: string
+  bottom: string
+  hillFar: string
+  hillNear: string
+  groundTop: string
+  groundDeep: string
+  starsAlpha: number
+}
+
+const SKY_THEMES: SkyTheme[] = [
+  // Wave 1: Luminous Storybook Meadow Sky
+  {
+    top: '#3b82c4',
+    mid: '#7ec8e3',
+    bottom: '#fef3c7',
+    hillFar: '#6ea8a1',
+    hillNear: '#4d9267',
+    groundTop: '#7cc659',
+    groundDeep: '#3d7042',
+    starsAlpha: 0.15,
+  },
+  // Wave 2: Warm Golden Sunset Valley
+  {
+    top: '#47598f',
+    mid: '#d97b6c',
+    bottom: '#fde68a',
+    hillFar: '#696285',
+    hillNear: '#4c6d5c',
+    groundTop: '#8db853',
+    groundDeep: '#456338',
+    starsAlpha: 0.42,
+  },
+  // Wave 3: Starlight Twilight Ridge
+  {
+    top: '#182b57',
+    mid: '#2d4e85',
+    bottom: '#7bb5d3',
+    hillFar: '#2c416b',
+    hillNear: '#275356',
+    groundTop: '#569c66',
+    groundDeep: '#285241',
+    starsAlpha: 0.85,
+  },
+  // Wave 4+: Aurora Celestial Horizon
+  {
+    top: '#122245',
+    mid: '#1f546d',
+    bottom: '#7bd6be',
+    hillFar: '#243c5e',
+    hillNear: '#224f56',
+    groundTop: '#4e9c76',
+    groundDeep: '#234c47',
+    starsAlpha: 1,
+  },
+]
+
+export function renderBattlefield(
+  ctx: CanvasRenderingContext2D,
+  canvasWidth: number,
+  canvasHeight: number,
+  sim: GameSimulation,
+): void {
+  const scale = Math.min(canvasWidth / WORLD_WIDTH, canvasHeight / WORLD_HEIGHT)
+  const offsetX = (canvasWidth - WORLD_WIDTH * scale) * 0.5
+  const offsetY = (canvasHeight - WORLD_HEIGHT * scale) * 0.5
+  const bleedX = Math.ceil(offsetX / Math.max(0.01, scale)) + 20
+  const bleedY = Math.ceil(offsetY / Math.max(0.01, scale)) + 20
+  const t = sim.worldTime
+
+  ctx.save()
+  ctx.translate(offsetX, offsetY)
+  ctx.scale(scale, scale)
+
+  // Subtle camera shake
+  if (sim.screenShake > 0.2) {
+    const sx = (Math.random() - 0.5) * sim.screenShake
+    const sy = (Math.random() - 0.5) * sim.screenShake * 0.7
+    ctx.translate(sx, sy)
+  }
+
+  const theme = SKY_THEMES[(sim.wave - 1) % SKY_THEMES.length]
+  const bgAsset = getBackgroundAsset(sim.wave)
+
+  if (bgAsset?.ready) {
+    // 1. Panoramic Stage Background Illustration (full-bleed cover with cobblestone road locked to GROUND_Y)
+    const fullW = WORLD_WIDTH + bleedX * 2
+    const fullH = WORLD_HEIGHT + bleedY * 2
+    const bgAspect = bgAsset.width / Math.max(1, bgAsset.height)
+    let drawW = fullW
+    let drawH = drawW / bgAspect
+    if (drawH < fullH) {
+      drawH = fullH
+      drawW = drawH * bgAspect
+    }
+    const drawX = (WORLD_WIDTH - drawW) * 0.5
+    const desiredY = GROUND_Y - drawH * 0.845
+    const drawY = Math.min(-bleedY, Math.max(WORLD_HEIGHT + bleedY - drawH, desiredY))
+
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(bgAsset.canvas, drawX, drawY, drawW, drawH)
+
+    // Subtle ambient floating motes so the painted panorama breathes at 60fps
+    for (let i = 0; i < 16; i++) {
+      const mx = ((i * 173 + t * (12 + (i % 4) * 5)) % (WORLD_WIDTH + 80)) - 40
+      const my = 54 + ((i * 67) % 250) + Math.sin(t * 1.8 + i) * 10
+      const alpha = 0.22 + Math.sin(t * 2.6 + i * 1.4) * 0.18
+      ctx.fillStyle =
+        bgAsset.id === 'sunset_fortress'
+          ? `rgba(254, 215, 170, ${alpha})`
+          : bgAsset.id === 'aurora_void'
+            ? `rgba(167, 243, 208, ${alpha})`
+            : `rgba(255, 251, 235, ${alpha})`
+      drawStarShape(ctx, mx, my, 4, i % 3 === 0 ? 3.5 : 2.1, 0.9, t + i)
+      ctx.fill()
+    }
+  } else {
+    // Procedural fallback sky/hills/ground while background image loads
+    const skyGrad = ctx.createLinearGradient(0, -bleedY, 0, GROUND_Y)
+    skyGrad.addColorStop(0, theme.top)
+    skyGrad.addColorStop(0.55, theme.mid)
+    skyGrad.addColorStop(1, theme.bottom)
+    ctx.fillStyle = skyGrad
+    ctx.fillRect(-bleedX, -bleedY, WORLD_WIDTH + bleedX * 2, WORLD_HEIGHT + bleedY * 2)
+
+    if (theme.starsAlpha > 0.05) {
+      for (let i = 0; i < 34; i++) {
+        const sx = ((i * 193) % (WORLD_WIDTH - 40)) + 20
+        const sy = ((i * 89) % 190) + 18
+        const twinkle = 0.45 + Math.sin(t * 2.5 + i * 1.3) * 0.55
+        ctx.fillStyle = `rgba(255, 250, 220, ${theme.starsAlpha * twinkle * 0.8})`
+        drawStarShape(ctx, sx, sy, 4, i % 4 === 0 ? 4.2 : 2.3, 1.1)
+        ctx.fill()
+      }
+    }
+
+    const celestialGlow = ctx.createRadialGradient(230, 102, 14, 230, 102, 130)
+    celestialGlow.addColorStop(0, 'rgba(255, 252, 228, 0.92)')
+    celestialGlow.addColorStop(0.35, 'rgba(253, 224, 71, 0.35)')
+    celestialGlow.addColorStop(1, 'rgba(253, 224, 71, 0)')
+    ctx.fillStyle = celestialGlow
+    ctx.beginPath()
+    ctx.arc(230, 102, 130, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#fffbeb'
+    ctx.beginPath()
+    ctx.arc(230, 102, 26, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.fillStyle = 'rgba(255, 252, 245, 0.55)'
+    for (let i = 0; i < 5; i++) {
+      const cx = ((i * 290 + t * (10 + i * 2.5)) % (WORLD_WIDTH + 220)) - 110
+      const cy = 62 + (i % 3) * 44
+      const s = 0.8 + (i % 2) * 0.35
+      ctx.beginPath()
+      ctx.arc(cx, cy, 24 * s, 0, Math.PI * 2)
+      ctx.arc(cx + 22 * s, cy - 8 * s, 28 * s, 0, Math.PI * 2)
+      ctx.arc(cx + 48 * s, cy, 22 * s, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    ctx.fillStyle = theme.hillFar
+    ctx.beginPath()
+    ctx.moveTo(-bleedX, GROUND_Y)
+    ctx.lineTo(-bleedX, 305)
+    ctx.quadraticCurveTo(180, 235, 390, 315)
+    ctx.quadraticCurveTo(640, 215, 860, 300)
+    ctx.quadraticCurveTo(1040, 230, WORLD_WIDTH + bleedX, 290)
+    ctx.lineTo(WORLD_WIDTH + bleedX, GROUND_Y)
+    ctx.closePath()
+    ctx.fill()
+
+    ctx.fillStyle = theme.hillNear
+    ctx.beginPath()
+    ctx.moveTo(-bleedX, GROUND_Y)
+    ctx.lineTo(-bleedX, 342)
+    ctx.quadraticCurveTo(210, 310, 480, 345)
+    ctx.quadraticCurveTo(780, 295, 1020, 348)
+    ctx.quadraticCurveTo(1140, 330, WORLD_WIDTH + bleedX, 340)
+    ctx.lineTo(WORLD_WIDTH + bleedX, GROUND_Y)
+    ctx.closePath()
+    ctx.fill()
+
+    const groundGrad = ctx.createLinearGradient(0, GROUND_Y - 14, 0, WORLD_HEIGHT + bleedY)
+    groundGrad.addColorStop(0, theme.groundTop)
+    groundGrad.addColorStop(0.28, '#5ea14c')
+    groundGrad.addColorStop(1, theme.groundDeep)
+    ctx.fillStyle = groundGrad
+    ctx.fillRect(-bleedX, GROUND_Y - 12, WORLD_WIDTH + bleedX * 2, WORLD_HEIGHT - GROUND_Y + bleedY + 40)
+
+    const laneGrad = ctx.createLinearGradient(0, GROUND_Y - 2, 0, GROUND_Y + 28)
+    laneGrad.addColorStop(0, 'rgba(246, 229, 186, 0.72)')
+    laneGrad.addColorStop(1, 'rgba(196, 164, 110, 0.65)')
+    ctx.fillStyle = laneGrad
+    ctx.fillRect(SANCTUARY_X - 20, GROUND_Y - 2, RIFT_X - SANCTUARY_X + 40, 26)
+  }
+
+  // 6. Time-Stop Global Chronostasis Sky Overlay (when Legendary freezes time!)
+  if (sim.timeStopGlobalTimer > 0) {
+    const intensity = Math.min(1, sim.timeStopGlobalTimer / 0.45) * 0.34
+    ctx.fillStyle = `rgba(98, 38, 168, ${intensity})`
+    ctx.fillRect(-bleedX, -bleedY, WORLD_WIDTH + bleedX * 2, WORLD_HEIGHT + bleedY * 2)
+
+    // Colossal Faint Golden-Violet Clockwork Dial in the sky!
+    ctx.save()
+    ctx.translate(WORLD_WIDTH * 0.5, 195)
+    ctx.globalAlpha = Math.min(0.45, intensity * 1.4)
+    ctx.strokeStyle = '#f5d0fe'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(0, 0, 142, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(0, 0, 122, 0, Math.PI * 2)
+    ctx.stroke()
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6
+      ctx.beginPath()
+      ctx.moveTo(Math.cos(a) * 122, Math.sin(a) * 122)
+      ctx.lineTo(Math.cos(a) * 142, Math.sin(a) * 142)
+      ctx.stroke()
+    }
+    // Frozen Clock Hands
+    ctx.strokeStyle = '#fde047'
+    ctx.lineWidth = 4
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(0, -96)
+    ctx.moveTo(0, 0)
+    ctx.lineTo(68, 22)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // 7. Left Structure: Spirit Sanctuary Crystal Tower (dynamic state: normal / upgraded / damaged)
+  drawSanctuary(
+    ctx,
+    SANCTUARY_X,
+    GROUND_Y + 20,
+    t,
+    sim.sanctuaryHp / sim.sanctuaryMaxHp,
+    sim.sanctuaryHitFlash,
+    sim.manaLevel,
+  )
+
+  // 8. Right Structure: Enemy Void Rift Gate (dynamic state: normal / crisis / destroyed)
+  drawVoidRift(
+    ctx,
+    RIFT_X,
+    GROUND_Y + 20,
+    t,
+    sim.wave,
+    sim.enemyBaseHp / Math.max(1, sim.enemyBaseMaxHp),
+    sim.enemyBaseHitFlash,
+    sim.baseCrisisTriggered,
+  )
+
+  // 9. Ground Magic Circles (USR & Legendary Summon Effects)
+  for (const mc of sim.magicCircles) {
+    const p = mc.life / mc.maxLife
+    ctx.save()
+    ctx.translate(mc.x, mc.y)
+    ctx.scale(1, 0.34)
+    ctx.globalAlpha = Math.min(1, p * 1.35)
+
+    const expand = 1 + (1 - p) * 0.38
+    ctx.rotate(t * (mc.isLegendary ? 2.4 : 1.6))
+
+    ctx.strokeStyle = mc.color
+    ctx.lineWidth = mc.isLegendary ? 6 : 4.5
+    ctx.beginPath()
+    ctx.arc(0, 0, mc.radius * expand, 0, Math.PI * 2)
+    ctx.stroke()
+
+    ctx.strokeStyle = mc.secondaryColor
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(0, 0, mc.radius * expand * 0.76, 0, Math.PI * 2)
+    ctx.stroke()
+
+    // Inscribed Star Polygon inside Magic Circle
+    drawStarShape(ctx, 0, 0, mc.isLegendary ? 8 : 6, mc.radius * expand * 0.94, mc.radius * expand * 0.48)
+    ctx.stroke()
+    ctx.restore()
+
+    // Vertical Golden Pillar of Light on summon!
+    ctx.save()
+    ctx.globalAlpha = p * (mc.isLegendary ? 0.55 : 0.38)
+    const pillarGrad = ctx.createLinearGradient(mc.x - mc.radius * 0.7, 0, mc.x + mc.radius * 0.7, 0)
+    pillarGrad.addColorStop(0, 'rgba(253, 224, 71, 0)')
+    pillarGrad.addColorStop(0.5, mc.isLegendary ? '#fffbeb' : '#bae6fd')
+    pillarGrad.addColorStop(1, 'rgba(253, 224, 71, 0)')
+    ctx.fillStyle = pillarGrad
+    ctx.fillRect(mc.x - mc.radius * 0.75, 0, mc.radius * 1.5, mc.y)
+    ctx.restore()
+  }
+
+  // 9.5. Boss Footstep Ground Shockwave Rings (flat on ground plane)
+  for (const gr of sim.groundRings) {
+    const p = gr.life / gr.maxLife
+    const curR = gr.maxRadius * (0.28 + (1 - p) * 0.72)
+    ctx.save()
+    ctx.translate(gr.x, gr.y)
+    ctx.scale(1, 0.28)
+    ctx.globalAlpha = p * 0.85
+    ctx.strokeStyle = gr.color
+    ctx.lineWidth = 4.5 * p + 1.5
+    ctx.beginPath()
+    ctx.arc(0, 0, curR, 0, Math.PI * 2)
+    ctx.stroke()
+
+    ctx.strokeStyle = 'rgba(255, 241, 242, 0.75)'
+    ctx.lineWidth = 2 * p
+    ctx.beginPath()
+    ctx.arc(0, 0, curR * 0.78, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // 10. Draw Shadows & Entities sorted by Y for crisp overlap depth
+  type RenderItem = { y: number; draw: () => void }
+  const renderQueue: RenderItem[] = []
+
+  for (const unit of sim.units) {
+    renderQueue.push({
+      y: unit.y,
+      draw: () => {
+        // Dynamic ground contact shadow (grounded vs jumping vs hovering depth!)
+        const isHover = unit.defId === 'galaxy_whale' || unit.defId === 'time_goddess'
+        const isJumper = unit.defId === 'water_jelly'
+        const shadowBaseW =
+          unit.defId === 'time_goddess'
+            ? 66
+            : unit.defId === 'galaxy_whale'
+              ? 88
+              : unit.defId === 'lightning_fox'
+                ? 46
+                : unit.defId === 'pebble_shield'
+                  ? 36
+                  : 24
+        const jumpMod = isJumper
+          ? 1 - Math.max(0, Math.sin(((t + unit.uid * 0.37) * 1.55 % 1) * Math.PI)) * 0.25
+          : isHover
+            ? 0.92 + Math.sin((t + unit.uid * 0.37) * 2.5) * 0.08
+            : 1
+        ctx.fillStyle = isHover ? 'rgba(10, 16, 30, 0.28)' : 'rgba(10, 16, 30, 0.42)'
+        ctx.beginPath()
+        ctx.ellipse(unit.x, unit.y + 1, shadowBaseW * jumpMod, Math.max(5.5, shadowBaseW * 0.24 * jumpMod), 0, 0, Math.PI * 2)
+        ctx.fill()
+
+        const spawnScale = unit.spawnAnim > 0 ? 1 + Math.sin(unit.spawnAnim * Math.PI) * 0.26 : 1
+        ctx.save()
+        ctx.translate(unit.x, unit.y)
+        ctx.scale(spawnScale, spawnScale)
+        drawUnitSprite(
+          ctx,
+          unit.defId,
+          0,
+          0,
+          unit.radius,
+          t + unit.uid * 0.37,
+          unit.attackAnim,
+          unit.hitFlash,
+          false,
+          unit.isMoving,
+        )
+        ctx.restore()
+
+        // Unit HP Bar positioned cleanly above each evolution-tier illustration
+        if (unit.hp < unit.maxHp || unit.rarity === 'usr' || unit.rarity === 'legendary') {
+          const hpOffsetY =
+            unit.defId === 'time_goddess'
+              ? 250
+              : unit.defId === 'galaxy_whale'
+                ? 216
+                : unit.defId === 'lightning_fox'
+                  ? 124
+                  : unit.defId === 'pebble_shield'
+                    ? 94
+                    : 68
+          drawEntityHpBar(
+            ctx,
+            unit.x,
+            unit.y - hpOffsetY,
+            Math.max(40, unit.radius * 1.45),
+            unit.hp / unit.maxHp,
+            unit.rarity === 'legendary' ? '#fde047' : unit.rarity === 'usr' ? '#60a5fa' : '#4ade80',
+          )
+        }
+      },
+    })
+  }
+
+  for (const enemy of sim.enemies) {
+    renderQueue.push({
+      y: enemy.y,
+      draw: () => {
+        const displayH = ENEMY_DISPLAY_HEIGHT[enemy.defId]
+        const isHoverEnemy =
+          enemy.defId === 'nightmare_bat' ||
+          enemy.defId === 'boss_star_eater' ||
+          enemy.defId === 'boss_void_emperor'
+        const shadowW = enemy.isBoss
+          ? Math.max(58, displayH * 0.36)
+          : Math.max(24, displayH * 0.42)
+        ctx.fillStyle = isHoverEnemy ? 'rgba(10, 16, 30, 0.26)' : 'rgba(10, 16, 30, 0.44)'
+        ctx.beginPath()
+        ctx.ellipse(enemy.x, enemy.y + 1, shadowW, Math.max(6, shadowW * 0.25), 0, 0, Math.PI * 2)
+        ctx.fill()
+
+        drawEnemySprite(
+          ctx,
+          enemy.defId,
+          enemy.x,
+          enemy.y,
+          enemy.radius,
+          t + enemy.uid * 0.29,
+          enemy.isBoss,
+          enemy.primaryColor,
+          enemy.accentColor,
+          enemy.attackAnim,
+          enemy.hitFlash,
+          enemy.freezeTimer > 0,
+          enemy.isMoving,
+        )
+
+        if (enemy.isBoss && enemy.statusImmuneTimer > 0) {
+          // Shimmering Status Immunity Barrier Ring around Boss illustration
+          const ringY = enemy.y - displayH * 0.52 - (isHoverEnemy ? 20 : 0)
+          const ringR = displayH * 0.54
+          ctx.save()
+          ctx.translate(enemy.x, ringY)
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)'
+          ctx.lineWidth = 3.2
+          ctx.setLineDash([10, 6])
+          ctx.beginPath()
+          ctx.arc(0, 0, ringR, t * 2.5, t * 2.5 + Math.PI * 2)
+          ctx.stroke()
+          ctx.setLineDash([])
+          ctx.restore()
+        }
+
+        if (enemy.hp < enemy.maxHp || enemy.isBoss) {
+          const hoverExtra = enemy.defId === 'boss_star_eater' ? 28 : isHoverEnemy ? 22 : 0
+          const hpOffsetY = displayH + hoverExtra + (enemy.isBoss ? 14 : 10)
+          drawEntityHpBar(
+            ctx,
+            enemy.x,
+            enemy.y - hpOffsetY,
+            enemy.isBoss ? 104 : Math.max(38, enemy.radius * 1.45),
+            enemy.hp / enemy.maxHp,
+            enemy.freezeTimer > 0 ? '#c084fc' : enemy.isBoss ? '#fb7185' : '#f43f5e',
+          )
+        }
+      },
+    })
+  }
+
+  renderQueue.sort((a, b) => a.y - b.y)
+  for (const item of renderQueue) item.draw()
+
+  // 10.5. Boss Entrance Red Warning Shockwaves (sweeping right-to-left!)
+  for (const bs of sim.bossShockwaves) {
+    const p = bs.life / bs.maxLife
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, p * 1.4)
+
+    // Crimson sweeping energy wall
+    const wallWidth = 175
+    const wallGrad = ctx.createLinearGradient(bs.x - 24, GROUND_Y, bs.x + wallWidth, GROUND_Y)
+    wallGrad.addColorStop(0, 'rgba(255, 228, 230, 0.95)')
+    wallGrad.addColorStop(0.22, 'rgba(244, 63, 94, 0.82)')
+    wallGrad.addColorStop(0.65, 'rgba(159, 18, 57, 0.42)')
+    wallGrad.addColorStop(1, 'rgba(159, 18, 57, 0)')
+    ctx.fillStyle = wallGrad
+
+    ctx.beginPath()
+    ctx.moveTo(bs.x + wallWidth, GROUND_Y + 20)
+    ctx.lineTo(bs.x + wallWidth, GROUND_Y - 290)
+    ctx.quadraticCurveTo(bs.x - 42, GROUND_Y - 145, bs.x - 10, GROUND_Y + 20)
+    ctx.closePath()
+    ctx.fill()
+
+    // Glowing Crimson Leading Shock Arc
+    ctx.strokeStyle = '#fda4af'
+    ctx.lineWidth = 6 * p
+    ctx.beginPath()
+    ctx.moveTo(bs.x + 18, GROUND_Y - 285)
+    ctx.quadraticCurveTo(bs.x - 46, GROUND_Y - 140, bs.x - 10, GROUND_Y + 18)
+    ctx.stroke()
+
+    ctx.strokeStyle = '#f43f5e'
+    ctx.lineWidth = 12 * p
+    ctx.globalAlpha = p * 0.45
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // 11. Cosmic Tidal Shockwaves (USR Galaxy Baby Whale!)
+  for (const tw of sim.tidalWaves) {
+    const p = tw.life / tw.maxLife
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, p * 1.4)
+    const waveHeight = tw.isUltimate ? 250 : 120
+    const grad = ctx.createLinearGradient(tw.x - tw.width, GROUND_Y, tw.x + 20, GROUND_Y)
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0)')
+    grad.addColorStop(0.55, tw.isUltimate ? 'rgba(59, 130, 246, 0.65)' : 'rgba(56, 189, 248, 0.52)')
+    grad.addColorStop(0.88, 'rgba(186, 230, 253, 0.9)')
+    grad.addColorStop(1, 'rgba(254, 240, 138, 0.95)')
+    ctx.fillStyle = grad
+
+    ctx.beginPath()
+    ctx.moveTo(tw.x - tw.width, GROUND_Y + 14)
+    ctx.quadraticCurveTo(tw.x - tw.width * 0.2, GROUND_Y - waveHeight * 1.12, tw.x + 26, GROUND_Y - waveHeight * 0.58)
+    ctx.quadraticCurveTo(tw.x - 10, GROUND_Y - waveHeight * 0.28, tw.x + 14, GROUND_Y + 14)
+    ctx.closePath()
+    ctx.fill()
+
+    // Cresting Starlight Foam
+    ctx.strokeStyle = '#fef08a'
+    ctx.lineWidth = tw.isUltimate ? 4 : 2.5
+    ctx.beginPath()
+    ctx.moveTo(tw.x - tw.width * 0.35, GROUND_Y - waveHeight * 0.72)
+    ctx.quadraticCurveTo(tw.x + 14, GROUND_Y - waveHeight * 0.9, tw.x + 26, GROUND_Y - waveHeight * 0.58)
+    ctx.stroke()
+
+    // Floating stars inside wave
+    for (let s = 0; s < (tw.isUltimate ? 6 : 3); s++) {
+      ctx.fillStyle = s % 2 === 0 ? '#fef08a' : '#ffffff'
+      drawStarShape(
+        ctx,
+        tw.x - 18 - s * 22,
+        GROUND_Y - 25 - ((s * 41) % Math.max(30, waveHeight - 40)),
+        4,
+        tw.isUltimate ? 8 : 5,
+        3,
+        t * 5 + s,
+      )
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+
+  // 12. Chain Lightning Arcs (SR Lightning Fox!)
+  for (const cl of sim.chainLightnings) {
+    const p = cl.life / cl.maxLife
+    ctx.save()
+    ctx.globalAlpha = p
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+
+    for (let i = 0; i < cl.points.length - 1; i++) {
+      const a = cl.points[i]
+      const b = cl.points[i + 1]
+      const segments = 5
+
+      // Outer golden-cyan glow
+      ctx.strokeStyle = '#38bdf8'
+      ctx.lineWidth = 8 * p
+      ctx.beginPath()
+      ctx.moveTo(a.x, a.y)
+      const jitterPts: Array<{ x: number; y: number }> = []
+      for (let s = 1; s < segments; s++) {
+        const frac = s / segments
+        const jx = a.x + (b.x - a.x) * frac + (Math.random() - 0.5) * 20
+        const jy = a.y + (b.y - a.y) * frac + (Math.random() - 0.5) * 26
+        jitterPts.push({ x: jx, y: jy })
+        ctx.lineTo(jx, jy)
+      }
+      ctx.lineTo(b.x, b.y)
+      ctx.stroke()
+
+      // Inner blinding white-gold bolt
+      ctx.strokeStyle = '#fffbeb'
+      ctx.lineWidth = 3 * p
+      ctx.beginPath()
+      ctx.moveTo(a.x, a.y)
+      for (const jp of jitterPts) ctx.lineTo(jp.x, jp.y)
+      ctx.lineTo(b.x, b.y)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  // 13. Screen-Splitting Rainbow Starlight Laser Barrage (LEGENDARY Time Goddess!)
+  for (const rl of sim.rainbowLasers) {
+    const p = rl.life / rl.maxLife
+    const beamH = rl.width * Math.sin(Math.min(1, p * 1.45) * Math.PI * 0.5)
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, p * 1.4)
+
+    // Wide Rainbow Prismatic Outer Beam
+    const rainbow = ctx.createLinearGradient(0, rl.y - beamH, 0, rl.y + beamH)
+    rainbow.addColorStop(0, 'rgba(244, 114, 182, 0)')
+    rainbow.addColorStop(0.16, 'rgba(244, 114, 182, 0.92)')
+    rainbow.addColorStop(0.34, 'rgba(253, 224, 71, 0.95)')
+    rainbow.addColorStop(0.5, 'rgba(255, 255, 255, 1)')
+    rainbow.addColorStop(0.66, 'rgba(56, 189, 248, 0.95)')
+    rainbow.addColorStop(0.84, 'rgba(192, 132, 252, 0.92)')
+    rainbow.addColorStop(1, 'rgba(192, 132, 252, 0)')
+
+    ctx.fillStyle = rainbow
+    ctx.fillRect(rl.startX, rl.y - beamH, rl.endX - rl.startX, beamH * 2)
+
+    // Blinding Starlight Core
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(rl.startX, rl.y - beamH * 0.24, rl.endX - rl.startX, beamH * 0.48)
+
+    // Origin Starburst Flare
+    ctx.fillStyle = '#fffbeb'
+    drawStarShape(ctx, rl.startX, rl.y, 8, beamH * 1.35, beamH * 0.42, t * 8)
+    ctx.fill()
+
+    // Sparkle chevrons rushing along laser
+    for (let k = 0; k < 8; k++) {
+      const lx = rl.startX + ((t * 950 + k * 140) % (rl.endX - rl.startX))
+      ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#ffffff'
+      drawStarShape(ctx, lx, rl.y + Math.sin(k * 2.1) * beamH * 0.45, 4, 11, 4, t * 6)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+
+  // 13.5. Luminous Ranged & Magic Projectiles with Starlight / Droplet Tail Trail
+  for (const pr of sim.projectiles) {
+    const p = Math.max(0, pr.life / pr.maxLife)
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, p * 1.8)
+
+    // Tapered glowing starlight tail streak back toward origin
+    const trailX = pr.x + (pr.startX - pr.x) * 0.34
+    const trailY = pr.y + (pr.startY - pr.y) * 0.34
+    const tailGrad = ctx.createLinearGradient(trailX, trailY, pr.x, pr.y)
+    tailGrad.addColorStop(0, 'rgba(255, 255, 255, 0)')
+    tailGrad.addColorStop(0.55, pr.color)
+    tailGrad.addColorStop(1, pr.coreColor)
+    ctx.strokeStyle = tailGrad
+    ctx.lineWidth = pr.size * 0.92
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(trailX, trailY)
+    ctx.lineTo(pr.x, pr.y)
+    ctx.stroke()
+
+    // Subtle trailing star motes along tail
+    for (let m = 1; m <= 2; m++) {
+      const mx = pr.x + (trailX - pr.x) * (m * 0.38)
+      const my = pr.y + (trailY - pr.y) * (m * 0.38)
+      ctx.fillStyle = pr.coreColor
+      drawStarShape(ctx, mx, my, 4, pr.size * (0.42 - m * 0.08), pr.size * 0.14, t * 8 + m)
+      ctx.fill()
+    }
+
+    // Outer orb glow + bright core
+    const orbGrad = ctx.createRadialGradient(pr.x, pr.y, 1, pr.x, pr.y, pr.size * 1.45)
+    orbGrad.addColorStop(0, pr.coreColor)
+    orbGrad.addColorStop(0.55, pr.color)
+    orbGrad.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = orbGrad
+    ctx.beginPath()
+    ctx.arc(pr.x, pr.y, pr.size * 1.45, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.arc(pr.x, pr.y, pr.size * 0.45, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  // 13.8. Restrained Unit & Enemy Hit Impact Effects
+  for (const hi of sim.hitImpacts) {
+    const p = Math.max(0, hi.life / hi.maxLife)
+    const prog = 1 - p
+    ctx.save()
+    ctx.translate(hi.x, hi.y)
+    ctx.rotate(hi.angle)
+    ctx.globalAlpha = Math.min(1, p * 1.35)
+
+    if (hi.kind === 'slash') {
+      // Pebble Shield semi-circular crescent slash arc
+      const r = hi.radius * (0.8 + prog * 0.32)
+      ctx.strokeStyle = hi.color
+      ctx.lineWidth = Math.max(2, 9 * p)
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(0, 0, r, -Math.PI * 0.45, Math.PI * 0.45)
+      ctx.stroke()
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1, 4 * p)
+      ctx.beginPath()
+      ctx.arc(2, 0, r * 0.94, -Math.PI * 0.38, Math.PI * 0.38)
+      ctx.stroke()
+    } else if (hi.kind === 'lightning_arc') {
+      // Lightning Fox jagged golden-cyan electric dash arc
+      const r = hi.radius * (0.85 + prog * 0.28)
+      ctx.strokeStyle = hi.color
+      ctx.lineWidth = Math.max(1.5, 5.5 * p)
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      ctx.moveTo(-r * 0.55, -r * 0.42)
+      ctx.lineTo(0, -r * 0.12)
+      ctx.lineTo(-r * 0.18, r * 0.1)
+      ctx.lineTo(r * 0.72, r * 0.35)
+      ctx.stroke()
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1, 2.5 * p)
+      ctx.stroke()
+    } else if (hi.kind === 'water_ripple') {
+      // Water Jelly / Galaxy Whale / Time Goddess expanding ripple ring
+      const r = hi.radius * (0.35 + prog * 0.85)
+      ctx.strokeStyle = hi.color
+      ctx.lineWidth = Math.max(1.5, 4.2 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.stroke()
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1, 2 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2)
+      ctx.stroke()
+    } else if (hi.kind === 'burst') {
+      // Crit / Heavy Hit crisp shockwave ring + 4-point flare
+      const r = hi.radius * (0.35 + prog * 0.85)
+      ctx.strokeStyle = hi.color
+      ctx.lineWidth = Math.max(1.5, 4.5 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.stroke()
+
+      ctx.fillStyle = hi.coreColor
+      drawStarShape(ctx, 0, 0, 4, hi.radius * 0.55 * p, hi.radius * 0.15 * p, prog * 1.4)
+      ctx.fill()
+    } else if (hi.kind === 'claw') {
+      // Spiky Hog 3 sharp orange claw slash marks
+      const r = hi.radius
+      ctx.strokeStyle = hi.color
+      ctx.lineWidth = Math.max(1.4, 4.2 * p)
+      ctx.lineCap = 'round'
+      for (let k = -1; k <= 1; k++) {
+        const oy = k * 9
+        ctx.beginPath()
+        ctx.moveTo(r * 0.55, oy - r * 0.36)
+        ctx.quadraticCurveTo(-r * 0.1, oy, -r * 0.65, oy + r * 0.36)
+        ctx.stroke()
+      }
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1, 1.8 * p)
+      ctx.beginPath()
+      ctx.moveTo(r * 0.45, -r * 0.28)
+      ctx.lineTo(-r * 0.55, r * 0.28)
+      ctx.stroke()
+    } else if (hi.kind === 'shield_ripple') {
+      // Dark Turtle emerald hexagonal shield barrier ripple facing left
+      const r = hi.radius * (0.65 + prog * 0.42)
+      ctx.strokeStyle = hi.color
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.16)'
+      ctx.lineWidth = Math.max(1.5, 3.6 * p)
+      ctx.beginPath()
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + Math.PI / 6
+        const hx = Math.cos(a) * r * 0.72
+        const hy = Math.sin(a) * r
+        if (i === 0) ctx.moveTo(hx, hy)
+        else ctx.lineTo(hx, hy)
+      }
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = 1.6 * p
+      ctx.beginPath()
+      ctx.arc(0, 0, r * 0.52, -Math.PI * 0.45, Math.PI * 0.45)
+      ctx.stroke()
+    } else if (hi.kind === 'void_vortex') {
+      // Nightmare Bat / Void Emperor swirling purple-pink magic circle vortex on impact
+      const r = hi.radius * (0.55 + prog * 0.5)
+      ctx.rotate(prog * Math.PI * 1.8)
+      ctx.strokeStyle = hi.color
+      ctx.lineWidth = Math.max(1.5, 3.2 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.stroke()
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1, 2.2 * p)
+      drawStarShape(ctx, 0, 0, 6, r * 0.84, r * 0.42)
+      ctx.stroke()
+    } else if (hi.kind === 'boss_thunderbolt') {
+      // 1. 먹구름 슬라임 대왕: 분홍빛 낙뢰 기둥 + 전류 파동 (투명도 절제)
+      ctx.globalAlpha = Math.min(0.75, p * 1.15)
+      const colW = hi.radius * 0.42 * p
+      const colGrad = ctx.createLinearGradient(-colW, 0, colW, 0)
+      colGrad.addColorStop(0, 'rgba(244, 114, 182, 0)')
+      colGrad.addColorStop(0.5, hi.color)
+      colGrad.addColorStop(1, 'rgba(244, 114, 182, 0)')
+      ctx.fillStyle = colGrad
+      ctx.fillRect(-colW, -250, colW * 2, 250)
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1.5, 4 * p)
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      ctx.moveTo(-6, -245)
+      ctx.lineTo(12, -170)
+      ctx.lineTo(-14, -105)
+      ctx.lineTo(10, -45)
+      ctx.lineTo(0, 0)
+      ctx.stroke()
+    } else if (hi.kind === 'boss_lava_slam') {
+      // 2. 가시 철갑 거북왕: 방패 내려찍기 주황빛 용암 충격파
+      ctx.globalAlpha = Math.min(0.78, p * 1.2)
+      const r = hi.radius * (0.45 + prog * 0.72)
+      const domeGrad = ctx.createRadialGradient(0, -10, 4, 0, -10, r)
+      domeGrad.addColorStop(0, 'rgba(254, 240, 138, 0.75)')
+      domeGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.45)')
+      domeGrad.addColorStop(1, 'rgba(234, 88, 12, 0)')
+      ctx.fillStyle = domeGrad
+      ctx.beginPath()
+      ctx.arc(0, 0, r, Math.PI, Math.PI * 2)
+      ctx.fill()
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1.5, 4.5 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, r * 0.92, Math.PI * 1.05, Math.PI * 1.95)
+      ctx.stroke()
+    } else if (hi.kind === 'boss_crimson_fist') {
+      // 3. 태엽 심연 골렘: 진홍색 주먹 강타 파동
+      ctx.globalAlpha = Math.min(0.76, p * 1.2)
+      const r = hi.radius * (0.4 + prog * 0.78)
+      const fistGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, r)
+      fistGrad.addColorStop(0, 'rgba(254, 202, 202, 0.72)')
+      fistGrad.addColorStop(0.45, 'rgba(220, 38, 38, 0.46)')
+      fistGrad.addColorStop(1, 'rgba(153, 27, 27, 0)')
+      ctx.fillStyle = fistGrad
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.fill()
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1.5, 4 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2)
+      ctx.stroke()
+    } else if (hi.kind === 'boss_nebula_blast') {
+      // 4. 별식자 그림자 용: 주황·보라 성운 폭발
+      ctx.globalAlpha = Math.min(0.76, p * 1.2)
+      const r = hi.radius * (0.42 + prog * 0.76)
+      const nebGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, r)
+      nebGrad.addColorStop(0, 'rgba(253, 186, 116, 0.82)')
+      nebGrad.addColorStop(0.48, 'rgba(168, 85, 247, 0.48)')
+      nebGrad.addColorStop(1, 'rgba(88, 28, 135, 0)')
+      ctx.fillStyle = nebGrad
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.fill()
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1.5, 2.8 * p)
+      drawStarShape(ctx, 0, 0, 6, r * 0.76, r * 0.28, prog * 2.1)
+      ctx.stroke()
+    } else if (hi.kind === 'boss_void_ray') {
+      // 5. 공허의 시계탑 군주: 지팡이에서 보라색 공허 번개 광선 + 회전 로마숫자 마법진
+      ctx.globalAlpha = Math.min(0.78, p * 1.25)
+      const len = hi.radius
+      const rayGrad = ctx.createLinearGradient(0, -10, 0, 10)
+      rayGrad.addColorStop(0, 'rgba(168, 85, 247, 0)')
+      rayGrad.addColorStop(0.5, hi.color)
+      rayGrad.addColorStop(1, 'rgba(168, 85, 247, 0)')
+      ctx.fillStyle = rayGrad
+      ctx.fillRect(0, -11 * p, len, 22 * p)
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1.5, 3.2 * p)
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      const segs = 6
+      for (let s = 1; s < segs; s++) {
+        ctx.lineTo((len * s) / segs, (s % 2 === 0 ? -1 : 1) * 9 * p)
+      }
+      ctx.lineTo(len, 0)
+      ctx.stroke()
+
+      // Rotating Roman-numeral clock dial at staff tip
+      ctx.save()
+      ctx.rotate(prog * Math.PI * 1.4)
+      ctx.strokeStyle = '#fde047'
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      ctx.arc(0, 0, 28, 0, Math.PI * 2)
+      ctx.stroke()
+      for (let k = 0; k < 12; k++) {
+        const a = (k * Math.PI) / 6
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(a) * 21, Math.sin(a) * 21)
+        ctx.lineTo(Math.cos(a) * 28, Math.sin(a) * 28)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
+    ctx.restore()
+  }
+
+  // 14. Particles
+  for (const pt of sim.particles) {
+    ctx.save()
+    ctx.globalAlpha = pt.alpha
+    ctx.translate(pt.x, pt.y)
+    if (pt.rotation) ctx.rotate(pt.rotation)
+
+    if (pt.shape === 'dust') {
+      const puffR = pt.size * (1.25 - pt.alpha * 0.45)
+      ctx.fillStyle = pt.color
+      ctx.beginPath()
+      ctx.arc(0, 0, puffR, 0, Math.PI * 2)
+      ctx.fill()
+    } else if (pt.shape === 'star') {
+      ctx.fillStyle = pt.color
+      drawStarShape(ctx, 0, 0, 4, pt.size, pt.size * 0.4)
+      ctx.fill()
+    } else if (pt.shape === 'ring') {
+      ctx.strokeStyle = pt.color
+      ctx.lineWidth = 2.5
+      ctx.beginPath()
+      ctx.arc(0, 0, pt.size * (2.2 - pt.alpha), 0, Math.PI * 2)
+      ctx.stroke()
+    } else if (pt.shape === 'shard') {
+      ctx.fillStyle = pt.color
+      ctx.beginPath()
+      ctx.moveTo(0, -pt.size)
+      ctx.lineTo(pt.size * 0.6, 0)
+      ctx.lineTo(0, pt.size)
+      ctx.lineTo(-pt.size * 0.6, 0)
+      ctx.closePath()
+      ctx.fill()
+    } else {
+      ctx.fillStyle = pt.color
+      ctx.beginPath()
+      ctx.arc(0, 0, pt.size * 0.65, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+
+  // 15. Floating Damage Numbers & Callouts
+  for (const ft of sim.floatingTexts) {
+    const p = ft.life / ft.maxLife
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, p * 1.6)
+    const fontSize = Math.round(18 * ft.scale)
+    ctx.font = `700 ${fontSize}px 'Jua', 'Noto Sans KR', sans-serif`
+    ctx.textAlign = 'center'
+    ctx.lineWidth = ft.isCrit ? 4.5 : 3.5
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)'
+    ctx.strokeText(ft.text, ft.x, ft.y)
+    ctx.fillStyle = ft.color
+    ctx.fillText(ft.text, ft.x, ft.y)
+    ctx.restore()
+  }
+
+  // 16. Full-screen Summon / Impact Flash
+  if (sim.screenFlash > 0.01) {
+    ctx.save()
+    ctx.globalAlpha = sim.screenFlash
+    ctx.fillStyle = sim.screenFlashColor
+    ctx.fillRect(-bleedX, -bleedY, WORLD_WIDTH + bleedX * 2, WORLD_HEIGHT + bleedY * 2)
+    ctx.restore()
+  }
+
+  ctx.restore()
+}
+
+function drawSanctuary(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  t: number,
+  hpRatio: number,
+  hitFlash: number,
+  manaLevel: number,
+): void {
+  ctx.save()
+  ctx.translate(x + 6, y)
+
+  const stateId: BaseAssetId =
+    hpRatio <= 0.35
+      ? 'sanctuary_damaged'
+      : manaLevel >= 4
+        ? 'sanctuary_upgraded'
+        : 'sanctuary_normal'
+  const asset = getBaseAsset(stateId)
+
+  if (asset?.ready) {
+    const drawH = stateId === 'sanctuary_upgraded' ? 206 : 194
+    const aspect = asset.width / Math.max(1, asset.height)
+    const drawW = drawH * aspect
+
+    // Soft ground contact shadow beneath temple stairs
+    ctx.fillStyle = 'rgba(10, 16, 30, 0.36)'
+    ctx.beginPath()
+    ctx.ellipse(0, -4, drawW * 0.44, 16, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Radiant mana glow behind sanctuary (golden when upgraded, warning rose when damaged)
+    const glowR = stateId === 'sanctuary_upgraded' ? 120 : 98
+    const glow = ctx.createRadialGradient(0, -drawH * 0.52, 14, 0, -drawH * 0.52, glowR)
+    if (stateId === 'sanctuary_damaged') {
+      glow.addColorStop(0, 'rgba(251, 113, 133, 0.45)')
+      glow.addColorStop(1, 'rgba(251, 113, 133, 0)')
+    } else if (stateId === 'sanctuary_upgraded') {
+      glow.addColorStop(0, 'rgba(253, 224, 71, 0.52)')
+      glow.addColorStop(0.55, 'rgba(56, 189, 248, 0.25)')
+      glow.addColorStop(1, 'rgba(56, 189, 248, 0)')
+    } else {
+      glow.addColorStop(0, 'rgba(125, 211, 252, 0.38)')
+      glow.addColorStop(1, 'rgba(253, 224, 71, 0)')
+    }
+    ctx.fillStyle = glow
+    ctx.beginPath()
+    ctx.arc(0, -drawH * 0.52, glowR, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(asset.sprite, -drawW * 0.5, -drawH, drawW, drawH)
+
+    if (hitFlash > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = Math.min(0.72, hitFlash * 0.8)
+      ctx.drawImage(asset.flashSprite, -drawW * 0.5, -drawH, drawW, drawH)
+      ctx.restore()
+    }
+
+    // Label plate cleanly above spire
+    const labelText = stateId === 'sanctuary_upgraded' ? `성소 Lv.${manaLevel}` : '정령 성소'
+    ctx.font = "700 12px 'Jua', sans-serif"
+    ctx.textAlign = 'center'
+    ctx.fillStyle = stateId === 'sanctuary_damaged' ? '#fecdd3' : '#fef3c7'
+    ctx.strokeStyle = 'rgba(15,23,42,0.88)'
+    ctx.lineWidth = 3.2
+    ctx.strokeText(labelText, 0, -drawH - 6)
+    ctx.fillText(labelText, 0, -drawH - 6)
+
+    ctx.restore()
+    return
+  }
+
+  // Procedural fallback sanctuary
+  const glow = ctx.createRadialGradient(0, -68, 12, 0, -68, 95)
+  glow.addColorStop(0, 'rgba(253, 224, 71, 0.42)')
+  glow.addColorStop(1, 'rgba(56, 189, 248, 0)')
+  ctx.fillStyle = glow
+  ctx.beginPath()
+  ctx.arc(0, -68, 95, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.fillStyle = hitFlash > 0.2 ? '#fda4af' : '#e2e8f0'
+  ctx.strokeStyle = '#94a3b8'
+  ctx.lineWidth = 2.5
+  ctx.beginPath()
+  ctx.roundRect(-42, -34, 84, 34, [10, 10, 4, 4])
+  ctx.fill()
+  ctx.stroke()
+
+  const towerGrad = ctx.createLinearGradient(-32, -135, 32, -25)
+  towerGrad.addColorStop(0, '#fffdf5')
+  towerGrad.addColorStop(1, '#cbd5e1')
+  ctx.fillStyle = hitFlash > 0.2 ? '#fecdd3' : towerGrad
+  ctx.beginPath()
+  ctx.roundRect(-30, -118, 60, 88, [26, 26, 4, 4])
+  ctx.fill()
+  ctx.strokeStyle = '#d97706'
+  ctx.lineWidth = 2.6
+  ctx.stroke()
+
+  ctx.fillStyle = '#f59e0b'
+  ctx.beginPath()
+  ctx.moveTo(-36, -114)
+  ctx.lineTo(0, -162)
+  ctx.lineTo(36, -114)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = '#fde047'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  const crystalY = -74 + Math.sin(t * 3.4) * 5
+  ctx.fillStyle = hpRatio > 0.3 ? '#38bdf8' : '#fb7185'
+  ctx.beginPath()
+  ctx.moveTo(0, crystalY - 22)
+  ctx.lineTo(14, crystalY)
+  ctx.lineTo(0, crystalY + 22)
+  ctx.lineTo(-14, crystalY)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = '#e0f2fe'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  ctx.font = "700 12px 'Jua', sans-serif"
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#fef3c7'
+  ctx.strokeStyle = 'rgba(15,23,42,0.8)'
+  ctx.lineWidth = 3
+  ctx.strokeText('정령 성소', 0, -170)
+  ctx.fillText('정령 성소', 0, -170)
+
+  ctx.restore()
+}
+
+function drawVoidRift(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  t: number,
+  stage: number,
+  hpRatio: number,
+  hitFlash: number,
+  crisisTriggered: boolean,
+): void {
+  ctx.save()
+  ctx.translate(x - 10, y)
+
+  const stateId: BaseAssetId =
+    hpRatio <= 0
+      ? 'dark_gate_destroyed'
+      : crisisTriggered
+        ? 'dark_gate_crisis'
+        : 'dark_gate_normal'
+  const asset = getBaseAsset(stateId)
+  const clamped = Math.max(0, Math.min(1, hpRatio))
+
+  if (asset?.ready) {
+    const drawH = stateId === 'dark_gate_destroyed' ? 166 : 196
+    const aspect = asset.width / Math.max(1, asset.height)
+    const drawW = drawH * aspect
+
+    // Ground shadow under dark obsidian gate
+    ctx.fillStyle = 'rgba(10, 12, 24, 0.44)'
+    ctx.beginPath()
+    ctx.ellipse(0, -4, drawW * 0.45, 16, 0, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Pulsing dark portal aura behind gate (intensifies in <=50% HP crisis, vanishes when destroyed)
+    if (stateId !== 'dark_gate_destroyed') {
+      const pulse = 1 + Math.sin(t * (crisisTriggered ? 7.2 : 3.8)) * 0.08
+      const glowR = (crisisTriggered ? 124 : 98) * pulse
+      const glow = ctx.createRadialGradient(0, -drawH * 0.5, 14, 0, -drawH * 0.5, glowR)
+      glow.addColorStop(0, crisisTriggered ? 'rgba(244, 63, 94, 0.72)' : 'rgba(168, 85, 247, 0.52)')
+      glow.addColorStop(0.58, crisisTriggered ? 'rgba(159, 18, 57, 0.36)' : 'rgba(88, 28, 135, 0.3)')
+      glow.addColorStop(1, 'rgba(88, 28, 135, 0)')
+      ctx.fillStyle = glow
+      ctx.beginPath()
+      ctx.arc(0, -drawH * 0.5, glowR, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(asset.sprite, -drawW * 0.5, -drawH, drawW, drawH)
+
+    if (hitFlash > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = Math.min(0.75, hitFlash * 0.85)
+      ctx.drawImage(asset.flashSprite, -drawW * 0.5, -drawH, drawW, drawH)
+      ctx.restore()
+    }
+
+    // Enemy Base Siege HP Bar & Stage Label positioned cleanly above gate spires
+    const barY = -drawH - 12
+    const barW = 104
+    const barH = 9
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'
+    ctx.beginPath()
+    ctx.roundRect(-barW / 2 - 1, barY - 1, barW + 2, barH + 2, 4)
+    ctx.fill()
+    ctx.fillStyle = crisisTriggered ? '#fb7185' : '#f43f5e'
+    ctx.beginPath()
+    ctx.roundRect(-barW / 2, barY, barW * clamped, barH, 3)
+    ctx.fill()
+
+    ctx.font = "700 12px 'Jua', sans-serif"
+    ctx.textAlign = 'center'
+    ctx.fillStyle = stateId === 'dark_gate_destroyed' ? '#cbd5e1' : '#fda4af'
+    ctx.strokeStyle = 'rgba(15,23,42,0.88)'
+    ctx.lineWidth = 3.2
+    ctx.strokeText(`어둠의 문 S${stage}`, 0, barY - 6)
+    ctx.fillText(`어둠의 문 S${stage}`, 0, barY - 6)
+
+    ctx.restore()
+    return
+  }
+
+  // Procedural fallback void rift
+  const glow = ctx.createRadialGradient(0, -68, 12, 0, -68, crisisTriggered ? 112 : 92)
+  glow.addColorStop(0, crisisTriggered ? 'rgba(244, 63, 94, 0.78)' : 'rgba(244, 63, 94, 0.55)')
+  glow.addColorStop(0.6, 'rgba(88, 28, 135, 0.4)')
+  glow.addColorStop(1, 'rgba(88, 28, 135, 0)')
+  ctx.fillStyle = glow
+  ctx.beginPath()
+  ctx.arc(0, -68, crisisTriggered ? 112 : 92, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.fillStyle = hitFlash > 0.25 ? '#4c1d3d' : '#1e1b2e'
+  ctx.strokeStyle = crisisTriggered ? '#f43f5e' : '#6b21a8'
+  ctx.lineWidth = crisisTriggered ? 4 : 3
+  ctx.beginPath()
+  ctx.roundRect(-36, -138, 72, 138, [36, 36, 4, 4])
+  ctx.fill()
+  ctx.stroke()
+
+  const pulse = 1 + Math.sin(t * (crisisTriggered ? 7.5 : 4.5)) * 0.09
+  ctx.save()
+  ctx.translate(0, -68)
+  ctx.scale(pulse, pulse)
+  const portalGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, 44)
+  portalGrad.addColorStop(0, '#fda4af')
+  portalGrad.addColorStop(0.45, '#be123c')
+  portalGrad.addColorStop(1, '#1e1036')
+  ctx.fillStyle = portalGrad
+  ctx.beginPath()
+  ctx.ellipse(0, 0, 24, 52, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  const barW = 92
+  const barH = 8
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'
+  ctx.beginPath()
+  ctx.roundRect(-barW / 2 - 1, -158, barW + 2, barH + 2, 4)
+  ctx.fill()
+  ctx.fillStyle = crisisTriggered ? '#fb7185' : '#f43f5e'
+  ctx.beginPath()
+  ctx.roundRect(-barW / 2, -157, barW * clamped, barH, 3)
+  ctx.fill()
+
+  ctx.font = "700 12px 'Jua', sans-serif"
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#fda4af'
+  ctx.strokeStyle = 'rgba(15,23,42,0.85)'
+  ctx.lineWidth = 3
+  ctx.strokeText(`어둠의 문 S${stage}`, 0, -166)
+  ctx.fillText(`어둠의 문 S${stage}`, 0, -166)
+
+  ctx.restore()
+}
+
+function drawEntityHpBar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  ratio: number,
+  fillColor: string,
+): void {
+  const clamped = Math.max(0, Math.min(1, ratio))
+  const h = 6
+  const left = x - width / 2
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)'
+  ctx.beginPath()
+  ctx.roundRect(left - 1, y - 1, width + 2, h + 2, 4)
+  ctx.fill()
+
+  ctx.fillStyle = fillColor
+  ctx.beginPath()
+  ctx.roundRect(left, y, width * clamped, h, 3)
+  ctx.fill()
+}
