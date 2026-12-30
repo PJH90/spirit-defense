@@ -369,3 +369,14 @@ button:not(:disabled):active {
   }
 }
 
+/* Show keyboard shortcut badges on PC/web, hide on mobile landscape & touch-only devices */
+.web-only-kbd {
+  display: inline-flex;
+}
+
+@media (max-height: 500px), (hover: none) and (pointer: coarse) {
+  .web-only-kbd {
+    display: none !important;
+  }
+}
+

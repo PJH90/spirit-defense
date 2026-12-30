@@ -81,7 +81,7 @@ export function BottomControls({
                   </>
                 )}
               </span>
-              <kbd className="short-hide hidden rounded bg-black/30 px-1 py-0.5 text-[10px] font-bold text-sky-100 lg:inline">
+              <kbd className="web-only-kbd items-center justify-center rounded border border-sky-200/35 bg-black/35 px-1 py-0.5 text-[9px] font-black leading-none text-sky-100">
                 Q
               </kbd>
             </div>
@@ -182,7 +182,7 @@ export function BottomControls({
                         {activeCount}/{unit.maxActive}
                       </span>
                     )}
-                    <kbd className="short-hide hidden rounded bg-black/35 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 lg:inline">
+                    <kbd className="web-only-kbd items-center justify-center rounded border border-white/20 bg-black/40 px-1 py-0.5 text-[9px] font-black leading-none text-amber-200">
                       {slotIdx + 1}
                     </kbd>
                   </div>
