@@ -25,6 +25,15 @@ export function BottomControls({
     hud.manaUpgradeCost !== null &&
     hud.mana >= hud.manaUpgradeCost
 
+  const hintUnitMap: Partial<Record<number, UnitId>> = {
+    1: 'lightning_fox',
+    3: 'galaxy_whale',
+    4: 'time_goddess',
+  }
+  const gatedUnit = hintUnitMap[hud.manaLevel]
+  const safeManaHint =
+    gatedUnit && !equippedDeck.includes(gatedUnit) ? '마나 최대치·회복량 증가' : hud.manaNextHint
+
   return (
     <section className="short-bottom-wrap relative z-20 w-full shrink-0 px-2.5 pt-1 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] sm:px-4">
       <div className="short-bottom-panel hud-panel mx-auto flex max-w-[1360px] flex-row items-stretch gap-2 rounded-2xl p-2 sm:gap-2.5 sm:p-2.5">
@@ -88,8 +97,8 @@ export function BottomControls({
             {hud.manaUpgradeCost !== null ? (
               <div className="short-hide mt-0.5 flex items-center gap-1 text-[10px] font-bold leading-none sm:text-[11px]">
                 <span className="tabular-nums text-amber-200">비용 {hud.manaUpgradeCost.toLocaleString()}</span>
-                {hud.manaNextHint && (
-                  <span className="hidden truncate text-sky-100/90 lg:inline">· {hud.manaNextHint}</span>
+                {safeManaHint && (
+                  <span className="hidden truncate text-sky-100/90 lg:inline">· {safeManaHint}</span>
                 )}
               </div>
             ) : (
