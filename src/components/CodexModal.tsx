@@ -14,34 +14,44 @@ interface CodexModalProps {
 const SHRINE_ITEMS: Array<{
   key: keyof ShrineUpgrades
   name: string
-  desc: string
-  perLv: string
+  unitLabel: string
+  perLvAmount: number
+  isPercent?: boolean
   icon: typeof Star
   accent: string
+  bgGradient: string
+  glowShadow: string
 }> = [
   {
     key: 'startingManaLv',
     name: '마나 샘 축복',
-    desc: '전투 시작 시 보유 마나가 영구적으로 증가합니다.',
-    perLv: '레벨당 +25 시작 마나',
+    unitLabel: '시작 마나',
+    perLvAmount: 25,
     icon: Droplets,
     accent: '#38bdf8',
+    bgGradient: 'linear-gradient(145deg, rgba(14,116,144,0.55) 0%, rgba(15,23,42,0.92) 100%)',
+    glowShadow: '0 0 22px rgba(56, 189, 248, 0.38)',
   },
   {
     key: 'sanctuaryHpLv',
-    name: '세계수 성벽 축복',
-    desc: '정령 성소의 최대 체력이 영구적으로 증가합니다.',
-    perLv: '레벨당 +150 성소 체력',
+    name: '세계수 성벽',
+    unitLabel: '성소 체력',
+    perLvAmount: 150,
     icon: Heart,
     accent: '#4ade80',
+    bgGradient: 'linear-gradient(145deg, rgba(21,128,61,0.55) 0%, rgba(15,23,42,0.92) 100%)',
+    glowShadow: '0 0 22px rgba(74, 222, 128, 0.38)',
   },
   {
     key: 'spiritPowerLv',
-    name: '별빛 수호신 가호',
-    desc: '모든 정령과 수호신의 공격력·체력이 증가합니다.',
-    perLv: '레벨당 +6% 공격·체력',
+    name: '별빛 가호',
+    unitLabel: '공격·체력',
+    perLvAmount: 6,
+    isPercent: true,
     icon: Swords,
     accent: '#fbbf24',
+    bgGradient: 'linear-gradient(145deg, rgba(180,83,9,0.55) 0%, rgba(15,23,42,0.92) 100%)',
+    glowShadow: '0 0 22px rgba(251, 191, 36, 0.42)',
   },
 ]
 
@@ -152,52 +162,108 @@ export function CodexModal({ saveData, onClose, onBuyShrine }: CodexModalProps) 
             </div>
           </div>
 
-          {/* Permanent Star Shard Shrine Upgrades */}
+          {/* Permanent Star Shard Shrine Upgrades (Icon-centric Medallions + 8-Pip Gauge) */}
           <div className="mt-4 sm:mt-5">
             <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-amber-200 sm:text-sm">
               <Sparkles className="h-4 w-4" />
-              <span>별조각 영구 축복 (다음 전투부터 자동 적용)</span>
+              <span>별조각 영구 축복</span>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
               {SHRINE_ITEMS.map((item) => {
                 const lv = saveData.shrine[item.key]
                 const cost = getShrineUpgradeCost(item.key, lv)
                 const canBuy = cost !== null && saveData.starShards >= cost
                 const Icon = item.icon
+                const totalBonus = lv * item.perLvAmount
+                const suffix = item.isPercent ? '%' : ''
 
                 return (
                   <div
                     key={item.key}
-                    className="flex flex-col justify-between rounded-2xl border border-amber-300/25 bg-[#152239] p-3"
+                    style={{
+                      background: item.bgGradient,
+                      borderColor: lv > 0 ? `${item.accent}88` : 'rgba(148, 163, 184, 0.25)',
+                      boxShadow: lv > 0 ? item.glowShadow : 'none',
+                    }}
+                    className="flex flex-col items-center justify-between rounded-2xl border-2 p-2.5 text-center transition sm:p-3.5"
                   >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                          <Icon className="h-4 w-4" style={{ color: item.accent }} />
-                          <span className="font-display text-sm text-white sm:text-base">{item.name}</span>
-                        </div>
-                        <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-amber-200">
-                          Lv.{lv}/8
+                    {/* Glowing Medallion Icon + Level Pill */}
+                    <div className="relative flex flex-col items-center">
+                      <div
+                        style={{
+                          borderColor: `${item.accent}aa`,
+                          boxShadow: `0 0 18px ${item.accent}55`,
+                        }}
+                        className="relative flex h-12 w-12 items-center justify-center rounded-full border-2 bg-[#0b1324]/85 sm:h-16 sm:w-16"
+                      >
+                        <Icon className="h-6 w-6 sm:h-8 sm:w-8" style={{ color: item.accent }} />
+                        <span
+                          style={{ backgroundColor: item.accent }}
+                          className="absolute -right-1.5 -bottom-1 rounded-full px-1.5 py-0.5 text-[9px] font-black leading-none text-slate-950 shadow sm:text-[10px]"
+                        >
+                          Lv.{lv}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-300">{item.desc}</p>
-                      <div className="mt-0.5 text-[11px] font-bold text-sky-200">{item.perLv}</div>
+
+                      <div className="font-display mt-2 text-xs text-white sm:text-base">{item.name}</div>
+
+                      {/* Concise Stat Chip */}
+                      <div className="mt-0.5 flex items-center gap-1 text-[10px] font-extrabold sm:text-xs">
+                        <span className="text-slate-300">{item.unitLabel}</span>
+                        <span style={{ color: item.accent }} className="tabular-nums">
+                          +{totalBonus}
+                          {suffix}
+                        </span>
+                        {cost !== null && (
+                          <span className="hidden text-[10px] text-slate-400 sm:inline">
+                            (→+{totalBonus + item.perLvAmount}
+                            {suffix})
+                          </span>
+                        )}
+                      </div>
+
+                      {/* 8-Gem Progress Pips */}
+                      <div className="mt-1.5 flex items-center justify-center gap-0.5 sm:gap-1">
+                        {Array.from({ length: 8 }).map((_, idx) => {
+                          const filled = idx < lv
+                          return (
+                            <span
+                              key={idx}
+                              style={{
+                                backgroundColor: filled ? item.accent : 'rgba(148,163,184,0.2)',
+                                boxShadow: filled ? `0 0 6px ${item.accent}` : 'none',
+                              }}
+                              className="h-1.5 w-2 rounded-full transition-all sm:h-2 sm:w-2.5"
+                            />
+                          )
+                        })}
+                      </div>
                     </div>
 
+                    {/* Juicy Star-Shard Upgrade Button */}
                     <button
                       type="button"
                       disabled={!canBuy}
                       onClick={() => onBuyShrine(item.key)}
-                      className={`mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold transition active:scale-95 ${
+                      className={`mt-2.5 flex min-h-[32px] w-full items-center justify-center gap-1 rounded-xl border py-1 text-[11px] font-extrabold transition active:scale-95 sm:min-h-[36px] sm:text-xs ${
                         cost === null
-                          ? 'bg-amber-500/20 text-amber-200'
+                          ? 'border-amber-300/50 bg-amber-500/20 text-amber-200'
                           : canBuy
-                            ? 'cursor-pointer bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 hover:brightness-110'
-                            : 'cursor-not-allowed bg-slate-800 text-slate-400'
+                            ? 'cursor-pointer border-amber-200 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.45)] hover:brightness-110'
+                            : 'cursor-not-allowed border-slate-700 bg-slate-800/80 text-slate-400'
                       }`}
                     >
-                      <ArrowUpCircle className="h-3.5 w-3.5" />
-                      <span>{cost === null ? 'MAX 달성' : `강화 (${cost} ★)`}</span>
+                      {cost === null ? (
+                        <>
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>MAX</span>
+                        </>
+                      ) : (
+                        <>
+                          <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />
+                          <span className="tabular-nums">{cost} ★</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 )
