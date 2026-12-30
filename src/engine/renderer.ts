@@ -288,6 +288,30 @@ export function renderBattlefield(
     // Inscribed Star Polygon inside Magic Circle
     drawStarShape(ctx, 0, 0, mc.isLegendary ? 8 : 6, mc.radius * expand * 0.94, mc.radius * expand * 0.48)
     ctx.stroke()
+
+    if (mc.hasClockHands) {
+      // 12 Roman-numeral dial ticks + crossing hour/minute hands
+      for (let k = 0; k < 12; k++) {
+        const a = (k * Math.PI) / 6
+        ctx.strokeStyle = '#fef08a'
+        ctx.lineWidth = 2.4
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(a) * mc.radius * expand * 0.82, Math.sin(a) * mc.radius * expand * 0.82)
+        ctx.lineTo(Math.cos(a) * mc.radius * expand * 0.98, Math.sin(a) * mc.radius * expand * 0.98)
+        ctx.stroke()
+      }
+      const prog = 1 - p
+      const hourAngle = -Math.PI * 0.5 + prog * Math.PI * 0.9
+      const minAngle = Math.PI * 0.5 - prog * Math.PI * 1.4
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = 4
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(Math.cos(hourAngle) * mc.radius * 0.55, Math.sin(hourAngle) * mc.radius * 0.55)
+      ctx.moveTo(0, 0)
+      ctx.lineTo(Math.cos(minAngle) * mc.radius * 0.78, Math.sin(minAngle) * mc.radius * 0.78)
+      ctx.stroke()
+    }
     ctx.restore()
 
     // Vertical Golden Pillar of Light on summon!
@@ -350,15 +374,43 @@ export function renderBattlefield(
           : isHover
             ? 0.92 + Math.sin((t + unit.uid * 0.37) * 2.5) * 0.08
             : 1
+        const drawX = unit.x + unit.visualKnockbackOffset
         ctx.fillStyle = isHover ? 'rgba(10, 16, 30, 0.28)' : 'rgba(10, 16, 30, 0.42)'
         ctx.beginPath()
-        ctx.ellipse(unit.x, unit.y + 1, shadowBaseW * jumpMod, Math.max(5.5, shadowBaseW * 0.24 * jumpMod), 0, 0, Math.PI * 2)
+        ctx.ellipse(drawX, unit.y + 1, shadowBaseW * jumpMod, Math.max(5.5, shadowBaseW * 0.24 * jumpMod), 0, 0, Math.PI * 2)
         ctx.fill()
 
+        // Gathering energy ring at feet during 0.12s windup anticipation
+        if (unit.windupTimer > 0) {
+          const wp = unit.windupTimer / Math.max(0.01, unit.windupDuration)
+          ctx.save()
+          ctx.translate(drawX, unit.y - 2)
+          ctx.scale(1, 0.35)
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)'
+          ctx.lineWidth = 2.5
+          ctx.beginPath()
+          ctx.arc(0, 0, Math.max(12, shadowBaseW * (0.55 + wp * 0.65)), 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.restore()
+        }
+
         const spawnScale = unit.spawnAnim > 0 ? 1 + Math.sin(unit.spawnAnim * Math.PI) * 0.26 : 1
+        let beatScaleX = 1
+        let beatScaleY = 1
+        let beatOffsetX = 0
+        if (unit.windupTimer > 0) {
+          beatScaleX = 0.88
+          beatScaleY = 1.12
+          beatOffsetX = -5
+        } else if (unit.attackAnim > 0.78) {
+          beatScaleX = 1.22
+          beatScaleY = 0.86
+          beatOffsetX = 8
+        }
+
         ctx.save()
-        ctx.translate(unit.x, unit.y)
-        ctx.scale(spawnScale, spawnScale)
+        ctx.translate(drawX + beatOffsetX, unit.y)
+        ctx.scale(spawnScale * beatScaleX, spawnScale * beatScaleY)
         drawUnitSprite(
           ctx,
           unit.defId,
@@ -372,6 +424,28 @@ export function renderBattlefield(
           unit.isMoving,
         )
         ctx.restore()
+
+        // 0.4s lingering elemental hit residue particles on unit
+        if (unit.hitResidueTimer > 0 && unit.hitResidueKind !== 'none') {
+          const rCol =
+            unit.hitResidueKind === 'void'
+              ? '#e879f9'
+              : unit.hitResidueKind === 'electric'
+                ? '#fde047'
+                : unit.hitResidueKind === 'water'
+                  ? '#38bdf8'
+                  : '#fb923c'
+          ctx.save()
+          ctx.globalAlpha = Math.min(0.9, unit.hitResidueTimer * 2.2)
+          for (let r = 0; r < 2; r++) {
+            const rx = drawX + Math.sin(t * 14 + r * 3.1) * (unit.radius * 0.65)
+            const ry = unit.y - unit.radius * (0.65 + r * 0.45) + Math.cos(t * 11 + r) * 6
+            ctx.fillStyle = rCol
+            drawStarShape(ctx, rx, ry, 4, 5.5, 2.2, t * 8 + r)
+            ctx.fill()
+          }
+          ctx.restore()
+        }
 
         // Unit HP Bar positioned cleanly above each evolution-tier illustration
         if (unit.hp < unit.maxHp || unit.rarity === 'usr' || unit.rarity === 'legendary') {
@@ -387,7 +461,7 @@ export function renderBattlefield(
                     : 68
           drawEntityHpBar(
             ctx,
-            unit.x,
+            drawX,
             unit.y - hpOffsetY,
             Math.max(40, unit.radius * 1.45),
             unit.hp / unit.maxHp,
@@ -410,16 +484,33 @@ export function renderBattlefield(
         const shadowW = enemy.isBoss
           ? Math.max(58, displayH * 0.36)
           : Math.max(24, displayH * 0.42)
+        const drawX = enemy.x + enemy.visualKnockbackOffset
         ctx.fillStyle = isHoverEnemy ? 'rgba(10, 16, 30, 0.26)' : 'rgba(10, 16, 30, 0.44)'
         ctx.beginPath()
-        ctx.ellipse(enemy.x, enemy.y + 1, shadowW, Math.max(6, shadowW * 0.25), 0, 0, Math.PI * 2)
+        ctx.ellipse(drawX, enemy.y + 1, shadowW, Math.max(6, shadowW * 0.25), 0, 0, Math.PI * 2)
         ctx.fill()
 
+        let beatScaleX = 1
+        let beatScaleY = 1
+        let beatOffsetX = 0
+        if (enemy.windupTimer > 0) {
+          beatScaleX = 0.9
+          beatScaleY = 1.1
+          beatOffsetX = 5
+        } else if (enemy.attackAnim > 0.78) {
+          beatScaleX = 1.22
+          beatScaleY = 0.86
+          beatOffsetX = -8
+        }
+
+        ctx.save()
+        ctx.translate(drawX + beatOffsetX, enemy.y)
+        ctx.scale(beatScaleX, beatScaleY)
         drawEnemySprite(
           ctx,
           enemy.defId,
-          enemy.x,
-          enemy.y,
+          0,
+          0,
           enemy.radius,
           t + enemy.uid * 0.29,
           enemy.isBoss,
@@ -430,6 +521,43 @@ export function renderBattlefield(
           enemy.freezeTimer > 0,
           enemy.isMoving,
         )
+        ctx.restore()
+
+        // 0.15s crimson omen eye/attack telegraph flash before enemy strike
+        if (enemy.windupTimer > 0) {
+          const glintX = drawX - enemy.radius * 0.45
+          const glintY = enemy.y - displayH * 0.62 - (isHoverEnemy ? 16 : 0)
+          const glintAlpha = 0.55 + Math.sin(t * 42) * 0.45
+          ctx.save()
+          ctx.globalAlpha = glintAlpha
+          ctx.fillStyle = '#f43f5e'
+          drawStarShape(ctx, glintX, glintY, 4, enemy.isBoss ? 18 : 12, enemy.isBoss ? 5 : 3.5, t * 6)
+          ctx.fill()
+          ctx.fillStyle = '#fff1f2'
+          drawStarShape(ctx, glintX, glintY, 4, enemy.isBoss ? 9 : 6, enemy.isBoss ? 2.5 : 1.8, t * 6)
+          ctx.fill()
+          ctx.restore()
+        }
+
+        // 0.4s lingering elemental hit residue on enemy
+        if (enemy.hitResidueTimer > 0 && enemy.hitResidueKind !== 'none') {
+          const rCol =
+            enemy.hitResidueKind === 'electric'
+              ? '#fde047'
+              : enemy.hitResidueKind === 'water'
+                ? '#38bdf8'
+                : '#c084fc'
+          ctx.save()
+          ctx.globalAlpha = Math.min(0.9, enemy.hitResidueTimer * 2.2)
+          for (let r = 0; r < 2; r++) {
+            const rx = drawX + Math.cos(t * 15 + r * 2.7) * (enemy.radius * 0.72)
+            const ry = enemy.y - displayH * (0.45 + r * 0.25) + Math.sin(t * 12 + r) * 6
+            ctx.fillStyle = rCol
+            drawStarShape(ctx, rx, ry, 4, 5.5, 2.2, t * 9 + r)
+            ctx.fill()
+          }
+          ctx.restore()
+        }
 
         if (enemy.isBoss && enemy.statusImmuneTimer > 0) {
           // Shimmering Status Immunity Barrier Ring around Boss illustration
@@ -634,15 +762,34 @@ export function renderBattlefield(
     ctx.save()
     ctx.globalAlpha = Math.min(1, p * 1.8)
 
+    if (pr.kind === 'water_droplet') {
+      // 푸딩슬라임: 반투명 하늘색 물방울 탄
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.55)'
+      ctx.beginPath()
+      ctx.arc(pr.x, pr.y, pr.size * 1.15, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#bae6fd'
+      ctx.beginPath()
+      ctx.arc(pr.x, pr.y, pr.size * 0.72, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.arc(pr.x - pr.size * 0.25, pr.y - pr.size * 0.25, pr.size * 0.28, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+      continue
+    }
+
     // Tapered glowing starlight tail streak back toward origin
-    const trailX = pr.x + (pr.startX - pr.x) * 0.34
-    const trailY = pr.y + (pr.startY - pr.y) * 0.34
+    const tailFrac = pr.kind === 'star_meteor' ? 0.52 : 0.34
+    const trailX = pr.x + (pr.startX - pr.x) * tailFrac
+    const trailY = pr.y + (pr.startY - pr.y) * tailFrac
     const tailGrad = ctx.createLinearGradient(trailX, trailY, pr.x, pr.y)
     tailGrad.addColorStop(0, 'rgba(255, 255, 255, 0)')
     tailGrad.addColorStop(0.55, pr.color)
     tailGrad.addColorStop(1, pr.coreColor)
     ctx.strokeStyle = tailGrad
-    ctx.lineWidth = pr.size * 0.92
+    ctx.lineWidth = pr.size * (pr.kind === 'star_meteor' ? 1.1 : 0.92)
     ctx.lineCap = 'round'
     ctx.beginPath()
     ctx.moveTo(trailX, trailY)
@@ -730,6 +877,73 @@ export function renderBattlefield(
       ctx.beginPath()
       ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2)
       ctx.stroke()
+    } else if (hi.kind === 'water_splash') {
+      // 푸딩슬라임: 바닥 동심원 물파동 + 물방울 4개 튐
+      const r = hi.radius * (0.3 + prog * 0.95)
+      ctx.save()
+      ctx.scale(1, 0.36)
+      ctx.strokeStyle = hi.color
+      ctx.lineWidth = Math.max(1.5, 4 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1, 2.2 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+      for (let d = 0; d < 4; d++) {
+        const ang = -Math.PI * 0.82 + (d * Math.PI * 0.55) / 3
+        const dist = hi.radius * (0.3 + prog * 0.9)
+        const dx = Math.cos(ang) * dist
+        const dy = Math.sin(ang) * dist * 0.7 - Math.sin(prog * Math.PI) * 14
+        ctx.fillStyle = d % 2 === 0 ? hi.color : hi.coreColor
+        ctx.beginPath()
+        ctx.arc(dx, dy, Math.max(1.5, 4.2 * p), 0, Math.PI * 2)
+        ctx.fill()
+      }
+    } else if (hi.kind === 'shield_bash') {
+      // 조약돌 방패: 전방 부채꼴 황토·백색 충격파 아크
+      const r = hi.radius * (0.65 + prog * 0.45)
+      ctx.strokeStyle = hi.color
+      ctx.lineWidth = Math.max(2, 11 * p)
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(0, 0, r, -Math.PI * 0.38, Math.PI * 0.38)
+      ctx.stroke()
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1.5, 5 * p)
+      ctx.beginPath()
+      ctx.arc(3, 0, r * 0.88, -Math.PI * 0.32, Math.PI * 0.32)
+      ctx.stroke()
+    } else if (hi.kind === 'meteor_nebula') {
+      // 루나 웨일: 보라·하늘색 성운 파동
+      const r = hi.radius * (0.35 + prog * 0.95)
+      const neb = ctx.createRadialGradient(0, 0, 2, 0, 0, r)
+      neb.addColorStop(0, 'rgba(125, 211, 252, 0.7)')
+      neb.addColorStop(0.6, 'rgba(168, 85, 247, 0.45)')
+      neb.addColorStop(1, 'rgba(168, 85, 247, 0)')
+      ctx.fillStyle = neb
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1.5, 3.5 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2)
+      ctx.stroke()
+    } else if (hi.kind === 'chrono_pillar') {
+      // 크로노아: 하늘에서 내리꽂히는 황금·에메랄드 시간의 빛기둥
+      const w = hi.radius * (0.45 + Math.sin(prog * Math.PI) * 0.45)
+      const pGrad = ctx.createLinearGradient(-w, 0, w, 0)
+      pGrad.addColorStop(0, 'rgba(253, 224, 71, 0)')
+      pGrad.addColorStop(0.35, 'rgba(52, 211, 153, 0.65)')
+      pGrad.addColorStop(0.5, 'rgba(255, 251, 235, 0.95)')
+      pGrad.addColorStop(0.65, 'rgba(253, 224, 71, 0.65)')
+      pGrad.addColorStop(1, 'rgba(253, 224, 71, 0)')
+      ctx.fillStyle = pGrad
+      ctx.fillRect(-w, -360, w * 2, 368)
     } else if (hi.kind === 'burst') {
       // Crit / Heavy Hit crisp shockwave ring + 4-point flare
       const r = hi.radius * (0.35 + prog * 0.85)
@@ -959,13 +1173,14 @@ export function renderBattlefield(
   // 15. Floating Damage Numbers & Callouts
   for (const ft of sim.floatingTexts) {
     const p = ft.life / ft.maxLife
+    const popScale = ft.gravity ? 1 + Math.sin(Math.min(1, (1 - p) * 3.2) * Math.PI) * 0.18 : 1
     ctx.save()
-    ctx.globalAlpha = Math.min(1, p * 1.6)
-    const fontSize = Math.round(18 * ft.scale)
-    ctx.font = `700 ${fontSize}px 'Jua', 'Noto Sans KR', sans-serif`
+    ctx.globalAlpha = Math.min(1, p * 1.65)
+    const fontSize = Math.round(18 * ft.scale * popScale)
+    ctx.font = `${ft.isCrit ? 900 : 700} ${fontSize}px 'Jua', 'Noto Sans KR', sans-serif`
     ctx.textAlign = 'center'
-    ctx.lineWidth = ft.isCrit ? 4.5 : 3.5
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)'
+    ctx.lineWidth = ft.isCrit ? 5 : 3.5
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)'
     ctx.strokeText(ft.text, ft.x, ft.y)
     ctx.fillStyle = ft.color
     ctx.fillText(ft.text, ft.x, ft.y)

@@ -139,6 +139,8 @@ export interface UnitEntity {
   speed: number
   attackInterval: number
   attackTimer: number
+  windupTimer: number // 0.12s anticipation before strike
+  windupDuration: number
   attackAnim: number // 0..1 decay
   hitFlash: number // 0..1 decay
   knockbackResist: number
@@ -147,6 +149,9 @@ export interface UnitEntity {
   age: number
   spawnAnim: number // 0..1 intro scale/glow
   knockbackVel: number
+  visualKnockbackOffset: number // purely visual spring-back offset
+  hitResidueTimer: number // 0.4s lingering elemental hit residue
+  hitResidueKind: 'none' | 'electric' | 'water' | 'starlight' | 'fire' | 'void'
   isMoving: boolean
   stepTimer: number
 }
@@ -165,6 +170,8 @@ export interface EnemyEntity {
   speed: number
   attackInterval: number
   attackTimer: number
+  windupTimer: number // 0.15s crimson omen windup before strike
+  windupDuration: number
   attackAnim: number
   hitFlash: number
   knockbackResist: number
@@ -176,6 +183,9 @@ export interface EnemyEntity {
   freezeTimer: number // purple chronostasis freeze from Legendary
   statusImmuneTimer: number // 6s CC immunity for bosses after freeze or strong knockback
   knockbackVel: number
+  visualKnockbackOffset: number
+  hitResidueTimer: number
+  hitResidueKind: 'none' | 'electric' | 'water' | 'starlight' | 'fire' | 'void'
   isMoving: boolean
   stepTimer: number
   primaryColor: string
@@ -211,6 +221,8 @@ export interface ProjectileFx {
   size: number
   life: number
   maxLife: number
+  arcHeight?: number
+  kind?: 'orb' | 'water_droplet' | 'star_meteor'
 }
 
 export interface HitImpactFx {
@@ -228,6 +240,10 @@ export interface HitImpactFx {
     | 'spark'
     | 'lightning_arc'
     | 'water_ripple'
+    | 'water_splash'
+    | 'shield_bash'
+    | 'meteor_nebula'
+    | 'chrono_pillar'
     | 'claw'
     | 'shield_ripple'
     | 'void_vortex'
@@ -288,12 +304,15 @@ export interface MagicCircleFx {
   life: number
   maxLife: number
   isLegendary: boolean
+  hasClockHands?: boolean
 }
 
 export interface FloatingText {
   x: number
   y: number
+  vx?: number
   vy: number
+  gravity?: number
   text: string
   color: string
   scale: number

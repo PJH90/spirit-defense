@@ -438,6 +438,8 @@ export class GameSimulation {
       speed: Math.round(def.speed * (gimmick.allySpeedMult ?? 1)),
       attackInterval: def.attackInterval,
       attackTimer: 0.25,
+      windupTimer: 0,
+      windupDuration: 0.12,
       attackAnim: 0,
       hitFlash: 0,
       knockbackResist: def.knockbackResist,
@@ -446,6 +448,9 @@ export class GameSimulation {
       age: 0,
       spawnAnim: 1,
       knockbackVel: 0,
+      visualKnockbackOffset: 0,
+      hitResidueTimer: 0,
+      hitResidueKind: 'none',
       isMoving: true,
       stepTimer: 0.1,
     })
@@ -660,6 +665,8 @@ export class GameSimulation {
       speed: def.speed,
       attackInterval: def.attackInterval,
       attackTimer: 0.4,
+      windupTimer: 0,
+      windupDuration: 0.15,
       attackAnim: 0,
       hitFlash: 0,
       knockbackResist: Math.min(0.95, def.knockbackResist + kbResistAdd),
@@ -671,6 +678,9 @@ export class GameSimulation {
       freezeTimer: 0,
       statusImmuneTimer: 0,
       knockbackVel: 0,
+      visualKnockbackOffset: 0,
+      hitResidueTimer: 0,
+      hitResidueKind: 'none',
       isMoving: true,
       stepTimer: 0.25,
       primaryColor: def.primaryColor,
@@ -724,8 +734,14 @@ export class GameSimulation {
     for (const unit of this.units) {
       unit.age += dt
       unit.spawnAnim = Math.max(0, unit.spawnAnim - dt * 2.5)
-      unit.attackAnim = Math.max(0, unit.attackAnim - dt * 3.4)
+      unit.attackAnim = Math.max(0, unit.attackAnim - dt * 3.6)
       unit.hitFlash = Math.max(0, unit.hitFlash - dt * 16.5)
+      unit.hitResidueTimer = Math.max(0, unit.hitResidueTimer - dt)
+      if (Math.abs(unit.visualKnockbackOffset) > 0.2) {
+        unit.visualKnockbackOffset *= Math.pow(0.0015, dt)
+      } else {
+        unit.visualKnockbackOffset = 0
+      }
 
       if (Math.abs(unit.knockbackVel) > 1) {
         unit.x = Math.max(SANCTUARY_X + 16, unit.x + unit.knockbackVel * dt)
@@ -749,21 +765,34 @@ export class GameSimulation {
       const distToBase = baseHitX - unit.x
       const inBaseRange = distToBase <= unit.range + 22
 
+      if (unit.windupTimer > 0) {
+        unit.isMoving = false
+        unit.windupTimer -= dt
+        if (unit.windupTimer <= 0) {
+          unit.windupTimer = 0
+          unit.attackAnim = 1
+          if (target) {
+            this.performUnitAttack(unit, target)
+          } else if (inBaseRange && this.enemyBaseHp > 0) {
+            this.performUnitAttackOnBase(unit)
+          }
+        }
+        continue
+      }
+
       if (target) {
         unit.isMoving = false
         unit.attackTimer -= dt
         if (unit.attackTimer <= 0) {
           unit.attackTimer = unit.attackInterval
-          unit.attackAnim = 1
-          this.performUnitAttack(unit, target)
+          unit.windupTimer = unit.windupDuration
         }
       } else if (inBaseRange && this.enemyBaseHp > 0) {
         unit.isMoving = false
         unit.attackTimer -= dt
         if (unit.attackTimer <= 0) {
           unit.attackTimer = unit.attackInterval
-          unit.attackAnim = 1
-          this.performUnitAttackOnBase(unit)
+          unit.windupTimer = unit.windupDuration
         }
       } else {
         // March forward toward the Enemy Base (어둠의 문)
@@ -876,20 +905,34 @@ export class GameSimulation {
       const hitY = primaryTarget.y - primaryTarget.radius * 0.65
 
       if (heavy) {
-        // 조약돌 방패병: 반원형 검기 아크(Slash Arc) + 묵직한 파편 스파크
-        this.spawnHitImpact(unit.x + 28, unit.y - 34, 42, '#34d399', '#ecfdf5', 0.15, 0.22, 'slash')
-        this.spawnBurst(hitX, hitY, 5, '#6ee7b7', 'shard', 140)
+        // 조약돌 방패: 전방 부채꼴 황토·백색 충격파 아크 + 시각적 넉백 반동
+        this.spawnHitImpact(unit.x + 26, unit.y - 34, 48, '#fbbf24', '#fffbeb', 0.05, 0.24, 'shield_bash')
+        this.spawnBurst(hitX, hitY, 5, '#fef3c7', 'shard', 140)
       } else {
-        // 물방울 젤리: 산뜻한 물방울 파동 확산
-        this.spawnHitImpact(hitX, hitY, 28, '#38bdf8', '#e0f2fe', 0, 0.24, 'water_ripple')
-        this.spawnBurst(hitX, hitY, 4, '#bae6fd', 'circle', 105)
+        // 푸딩슬라임: 포물선 물방울 탄 + 착탄 동심원 물파동 & 물방울 4개 튐
+        this.spawnProjectile(
+          unit.x + 14,
+          unit.y - 26,
+          primaryTarget.x,
+          hitY,
+          '#38bdf8',
+          '#e0f2fe',
+          10,
+          0.18,
+          36,
+          'water_droplet',
+        )
+        this.spawnHitImpact(primaryTarget.x, primaryTarget.y - 4, 34, '#38bdf8', '#e0f2fe', 0, 0.28, 'water_splash')
+        this.spawnBurst(hitX, hitY, 4, '#7dd3fc', 'circle', 115)
+        primaryTarget.hitResidueTimer = 0.4
+        primaryTarget.hitResidueKind = 'water'
       }
 
       this.damageEnemy(
         primaryTarget,
         unit.atk,
         unit.knockbackPower,
-        heavy ? '#6ee7b7' : '#7dd3fc',
+        heavy ? '#fde68a' : '#7dd3fc',
         heavy,
       )
       return
@@ -907,8 +950,8 @@ export class GameSimulation {
         12,
         0.18,
       )
-      // 번개 여우: 날카로운 황금·하늘색 전격 잔상
-      this.spawnHitImpact(unit.x + 34, unit.y - 46, 38, '#38bdf8', '#fef08a', -0.1, 0.22, 'lightning_arc')
+      // 번개 여우: 황금빛 전격 잔상 + 지그재그 참격
+      this.spawnHitImpact(unit.x + 34, unit.y - 46, 42, '#fbbf24', '#fef08a', -0.08, 0.24, 'lightning_arc')
 
       const maxTargets = 3 + relicStats.chainExtraTargets
       const sorted = this.enemies
@@ -923,7 +966,10 @@ export class GameSimulation {
       sorted.forEach((enemy, idx) => {
         const dmgScale = idx === 0 ? 1 : 0.86
         this.damageEnemy(enemy, Math.round(unit.atk * dmgScale), unit.knockbackPower, '#fde047', false)
+        enemy.hitResidueTimer = 0.4
+        enemy.hitResidueKind = 'electric'
         points.push({ x: enemy.x, y: enemy.y - enemy.radius * 0.85 })
+        this.spawnHitImpact(enemy.x, enemy.y - enemy.radius * 0.7, 26, '#fde047', '#ffffff', 0.35, 0.2, 'lightning_arc')
         this.spawnBurst(enemy.x, enemy.y - enemy.radius * 0.85, 5, '#fde047', 'spark', 150)
       })
 
@@ -944,16 +990,22 @@ export class GameSimulation {
 
     if (unit.defId === 'galaxy_whale') {
       soundEngine.playTidalShockwave()
-      this.spawnProjectile(
-        unit.x + 56,
-        unit.y - 98,
-        primaryTarget.x,
-        primaryTarget.y - primaryTarget.radius * 0.7,
-        '#60a5fa',
-        '#fef08a',
-        18,
-        0.24,
-      )
+      // 루나 웨일: 하늘 위에서 사선으로 쏟아지는 은하수 별빛 유성 3줄기 (데미지는 기존 1회 공격력과 동일)
+      for (let m = 0; m < 3; m++) {
+        const offsetX = (m - 1) * 34
+        this.spawnProjectile(
+          primaryTarget.x - 115 + offsetX,
+          Math.max(40, primaryTarget.y - 250 - m * 22),
+          primaryTarget.x + offsetX,
+          primaryTarget.y - 18,
+          '#a855f7',
+          '#7dd3fc',
+          15,
+          0.22 + m * 0.03,
+          12,
+          'star_meteor',
+        )
+      }
       const aoeRadius = 155
       const kb = unit.knockbackPower * relicStats.whaleShockwaveMult
       this.tidalWaves.push({
@@ -969,7 +1021,9 @@ export class GameSimulation {
         if (e.hp <= 0) continue
         if (Math.abs(e.x - primaryTarget.x) <= aoeRadius) {
           this.damageEnemy(e, unit.atk, kb, '#60a5fa', true)
-          this.spawnHitImpact(e.x, e.y - e.radius * 0.6, 36, '#60a5fa', '#fef08a', 0, 0.26, 'water_ripple')
+          e.hitResidueTimer = 0.4
+          e.hitResidueKind = 'starlight'
+          this.spawnHitImpact(e.x, e.y - e.radius * 0.5, 42, '#a855f7', '#7dd3fc', 0, 0.3, 'meteor_nebula')
           this.spawnBurst(e.x, e.y - e.radius * 0.6, 5, '#fde047', 'star', 135)
         }
       }
@@ -984,16 +1038,20 @@ export class GameSimulation {
 
     if (unit.defId === 'time_goddess') {
       soundEngine.playTimeStopLaser()
-      this.spawnProjectile(
-        unit.x + 56,
-        unit.y - 122,
-        primaryTarget.x,
-        primaryTarget.y - primaryTarget.radius * 0.8,
-        '#f472b6',
-        '#fffbeb',
-        20,
-        0.22,
-      )
+      // 크로노아: 대상 발밑 황금 로마숫자 시계 마법진(0.2초 회전) + 하늘에서 황금·에메랄드 시간의 빛기둥
+      this.magicCircles.push({
+        x: primaryTarget.x,
+        y: GROUND_Y - 4,
+        radius: 68,
+        color: '#fde047',
+        secondaryColor: '#34d399',
+        life: 0.24,
+        maxLife: 0.24,
+        isLegendary: true,
+        hasClockHands: true,
+      })
+      this.spawnHitImpact(primaryTarget.x, GROUND_Y - 12, 62, '#fde047', '#34d399', 0, 0.36, 'chrono_pillar')
+
       const freezeDuration = 1.5 + relicStats.timeStopBonusSec
       this.timeStopGlobalTimer = Math.max(this.timeStopGlobalTimer, freezeDuration)
 
@@ -1017,6 +1075,8 @@ export class GameSimulation {
         if (e.hp <= 0) continue
         if (e.x >= unit.x - 40) {
           this.damageEnemy(e, unit.atk, unit.knockbackPower, '#ffe07d', true)
+          e.hitResidueTimer = 0.4
+          e.hitResidueKind = 'starlight'
           this.spawnHitImpact(e.x, e.y - e.radius * 0.75, 40, '#f472b6', '#fffbeb', 0, 0.25, 'water_ripple')
           this.spawnBurst(e.x, e.y - e.radius * 0.75, 6, '#f472b6', 'star', 180)
         }
@@ -1039,21 +1099,24 @@ export class GameSimulation {
     color: string,
     isHeavyFx: boolean,
   ): void {
-    const relicStats = this.getRelicStats()
-    const critRate = relicStats.critChance + (this.stagePlan.gimmick.critBonus ?? 0)
+    const critRate = 0.15 + (this.stagePlan.gimmick.critBonus ?? 0)
     const isCrit = Math.random() < critRate
-    const dmg = Math.max(1, Math.round(rawDamage * (isCrit ? relicStats.critMultiplier : 1)))
+    const dmg = Math.max(1, Math.round(rawDamage * (isCrit ? 1.3 : 1)))
 
     enemy.hp -= dmg
     enemy.hitFlash = 1
     this.totalDamageDealt += dmg
 
-    // Restrained hit-stop (0.04~0.05s) + radial sparks + short shockwave ring on crit/heavy hit
+    // Restrained hit-stop (0.04~0.05s) + radial sparks + micro screen shake on crit/heavy
     const hitX = enemy.x - enemy.radius * 0.3
     const hitY = enemy.y - enemy.radius * 0.72
     if (isCrit || isHeavyFx) {
-      this.hitStopTimer = Math.max(this.hitStopTimer, isCrit ? 0.05 : 0.042)
-      this.spawnHitImpact(hitX, hitY, isCrit ? 34 : 26, isCrit ? '#fde047' : color, '#ffffff', 0, 0.23, 'burst')
+      this.hitStopTimer = Math.max(this.hitStopTimer, isCrit ? 0.045 : 0.04)
+      if (isCrit) {
+        this.screenShake = Math.max(this.screenShake, 3.4)
+        soundEngine.playMeleeHit(true)
+      }
+      this.spawnHitImpact(hitX, hitY, isCrit ? 36 : 26, isCrit ? '#fde047' : color, '#ffffff', 0, 0.23, 'burst')
       this.spawnBurst(hitX, hitY, isCrit ? 6 : 4, isCrit ? '#fde047' : color, 'spark', 155)
     } else {
       this.spawnBurst(hitX, hitY, 4, color, 'spark', 120)
@@ -1088,8 +1151,16 @@ export class GameSimulation {
       }
     }
 
+    // Minimal real knockback (5~10px on normal hits) + expressive visual spring-back offset
     if (effectiveKb > 2) {
-      enemy.knockbackVel = Math.min(540, enemy.knockbackVel + effectiveKb * 4.2)
+      if (isStrongKnockback) {
+        enemy.knockbackVel = Math.min(540, enemy.knockbackVel + effectiveKb * 4.2)
+      } else {
+        enemy.knockbackVel = Math.min(95, enemy.knockbackVel + effectiveKb * 1.4)
+      }
+      enemy.visualKnockbackOffset = Math.min(26, enemy.visualKnockbackOffset + (isHeavyFx ? 20 : 10))
+    } else if (isHeavyFx) {
+      enemy.visualKnockbackOffset = Math.min(18, enemy.visualKnockbackOffset + 12)
     }
 
     if (enemy.isBoss) {
@@ -1101,12 +1172,16 @@ export class GameSimulation {
     }
 
     this.spawnFloatingText(
-      enemy.x + (Math.random() - 0.5) * 24,
-      enemy.y - enemy.radius * 1.7,
+      enemy.x + (Math.random() - 0.5) * 18,
+      enemy.y - enemy.radius * 1.65,
       isCrit ? `${dmg}!` : `${dmg}`,
       isCrit ? '#fde047' : color,
-      isCrit ? 1.25 : isHeavyFx ? 1.05 : 0.92,
+      isCrit ? 1.4 : isHeavyFx ? 1.05 : 0.94,
       isCrit,
+      isCrit ? 0.92 : 0.72,
+      isCrit ? -155 : -128,
+      (Math.random() - 0.5) * 68,
+      340,
     )
   }
 
@@ -1125,7 +1200,13 @@ export class GameSimulation {
     for (const enemy of this.enemies) {
       enemy.age += dt
       enemy.hitFlash = Math.max(0, enemy.hitFlash - dt * 16.5)
-      enemy.attackAnim = Math.max(0, enemy.attackAnim - dt * 3.2)
+      enemy.attackAnim = Math.max(0, enemy.attackAnim - dt * 3.4)
+      enemy.hitResidueTimer = Math.max(0, enemy.hitResidueTimer - dt)
+      if (Math.abs(enemy.visualKnockbackOffset) > 0.2) {
+        enemy.visualKnockbackOffset *= Math.pow(0.0015, dt)
+      } else {
+        enemy.visualKnockbackOffset = 0
+      }
       if (enemy.statusImmuneTimer > 0) {
         enemy.statusImmuneTimer = Math.max(0, enemy.statusImmuneTimer - dt)
       }
@@ -1137,6 +1218,7 @@ export class GameSimulation {
 
       if (enemy.freezeTimer > 0) {
         enemy.isMoving = false
+        enemy.windupTimer = 0
         enemy.freezeTimer = Math.max(0, enemy.freezeTimer - dt)
         continue
       }
@@ -1175,78 +1257,117 @@ export class GameSimulation {
         enemy.defId === 'boss_star_eater' ||
         enemy.defId === 'boss_void_emperor'
 
+      const executeEnemyStrikeOnUnit = (unit: UnitEntity) => {
+        enemy.attackAnim = 1
+        unit.hp -= enemy.atk
+        unit.hitFlash = 1
+        unit.hitResidueTimer = 0.4
+        unit.hitResidueKind =
+          enemy.defId === 'nightmare_bat' || enemy.defId === 'boss_void_emperor' ? 'void' : 'fire'
+        const kb = enemy.knockbackPower * (1 - unit.knockbackResist)
+        if (kb > 2) {
+          unit.knockbackVel = Math.max(-110, unit.knockbackVel - kb * 1.35)
+          unit.visualKnockbackOffset = Math.max(-24, unit.visualKnockbackOffset - (enemy.isBoss ? 22 : 12))
+        }
+        soundEngine.playHit(enemy.isBoss)
+        const hitX = unit.x + unit.radius * 0.35
+        const hitY = unit.y - unit.radius * 0.7
+        if (enemy.isBoss) {
+          this.spawnBossAttackFx(enemy, unit.x, hitY)
+        } else if (isRangedEnemy) {
+          this.spawnProjectile(
+            enemy.x - enemy.radius * 0.6,
+            enemy.y - enemy.radius * 0.9,
+            unit.x,
+            hitY,
+            enemy.defId === 'nightmare_bat' ? '#ec4899' : enemy.accentColor,
+            '#fdf4ff',
+            9,
+            0.2,
+          )
+          if (enemy.defId === 'nightmare_bat') {
+            this.spawnHitImpact(unit.x, hitY, 34, '#c084fc', '#f472b6', 0, 0.3, 'void_vortex')
+          }
+        } else if (enemy.defId === 'spiky_hog') {
+          this.spawnHitImpact(hitX, hitY, 34, '#fb923c', '#fef3c7', -0.25, 0.22, 'claw')
+        } else if (enemy.defId === 'dark_turtle') {
+          this.spawnHitImpact(hitX, hitY, 36, '#34d399', '#d1fae5', 0, 0.24, 'shield_bash')
+        }
+        this.spawnBurst(hitX, hitY, 4, enemy.defId === 'spiky_hog' ? '#fb923c' : '#fb7185', 'spark', 100)
+
+        if (unit.defId === 'pebble_shield' && pebbleThornsPct > 0) {
+          const reflect = Math.round(enemy.atk * pebbleThornsPct)
+          this.damageEnemy(enemy, reflect, 10, '#34d399', false)
+        }
+      }
+
+      const executeEnemyStrikeOnSanctuary = () => {
+        enemy.attackAnim = 1
+        this.sanctuaryHp = Math.max(0, this.sanctuaryHp - enemy.atk)
+        this.sanctuaryHitFlash = 1
+        this.screenShake = Math.max(this.screenShake, enemy.isBoss ? 9 : 4)
+        soundEngine.playBaseWarning()
+        if (enemy.isBoss) {
+          this.spawnBossAttackFx(enemy, SANCTUARY_X + 20, GROUND_Y - 62)
+        } else if (isRangedEnemy) {
+          this.spawnProjectile(
+            enemy.x - enemy.radius * 0.6,
+            enemy.y - enemy.radius * 0.9,
+            SANCTUARY_X + 20,
+            GROUND_Y - 62,
+            enemy.defId === 'nightmare_bat' ? '#ec4899' : enemy.accentColor,
+            '#fdf4ff',
+            9,
+            0.2,
+          )
+          if (enemy.defId === 'nightmare_bat') {
+            this.spawnHitImpact(SANCTUARY_X + 20, GROUND_Y - 62, 36, '#c084fc', '#f472b6', 0, 0.3, 'void_vortex')
+          }
+        } else if (enemy.defId === 'spiky_hog') {
+          this.spawnHitImpact(SANCTUARY_X + 22, GROUND_Y - 60, 34, '#fb923c', '#fef3c7', -0.2, 0.22, 'claw')
+        }
+        this.spawnFloatingText(
+          SANCTUARY_X + 12,
+          GROUND_Y - 115,
+          `-${enemy.atk}`,
+          '#fb7185',
+          1.1,
+          false,
+          0.78,
+          -125,
+          (Math.random() - 0.5) * 45,
+          320,
+        )
+        this.spawnBurst(SANCTUARY_X + 22, GROUND_Y - 60, 5, '#fb7185', 'spark', 120)
+      }
+
+      if (enemy.windupTimer > 0) {
+        enemy.isMoving = false
+        enemy.windupTimer -= dt
+        if (enemy.windupTimer <= 0) {
+          enemy.windupTimer = 0
+          if (targetUnit) {
+            executeEnemyStrikeOnUnit(targetUnit)
+          } else if (inSanctuaryRange) {
+            executeEnemyStrikeOnSanctuary()
+          }
+        }
+        continue
+      }
+
       if (targetUnit) {
         enemy.isMoving = false
         enemy.attackTimer -= dt
         if (enemy.attackTimer <= 0) {
           enemy.attackTimer = enemy.attackInterval
-          enemy.attackAnim = 1
-          targetUnit.hp -= enemy.atk
-          targetUnit.hitFlash = 1
-          const kb = enemy.knockbackPower * (1 - targetUnit.knockbackResist)
-          if (kb > 2) {
-            targetUnit.knockbackVel = Math.max(-360, targetUnit.knockbackVel - kb * 3.6)
-          }
-          soundEngine.playHit(enemy.isBoss)
-          const hitX = targetUnit.x + targetUnit.radius * 0.35
-          const hitY = targetUnit.y - targetUnit.radius * 0.7
-          if (enemy.isBoss) {
-            this.spawnBossAttackFx(enemy, targetUnit.x, hitY)
-          } else if (isRangedEnemy) {
-            this.spawnProjectile(
-              enemy.x - enemy.radius * 0.6,
-              enemy.y - enemy.radius * 0.9,
-              targetUnit.x,
-              hitY,
-              enemy.defId === 'nightmare_bat' ? '#ec4899' : enemy.accentColor,
-              '#fdf4ff',
-              9,
-              0.2,
-            )
-            if (enemy.defId === 'nightmare_bat') {
-              this.spawnHitImpact(targetUnit.x, hitY, 34, '#c084fc', '#f472b6', 0, 0.3, 'void_vortex')
-            }
-          } else if (enemy.defId === 'spiky_hog') {
-            this.spawnHitImpact(hitX, hitY, 34, '#fb923c', '#fef3c7', -0.25, 0.22, 'claw')
-          }
-          this.spawnBurst(hitX, hitY, 4, enemy.defId === 'spiky_hog' ? '#fb923c' : '#fb7185', 'spark', 100)
-
-          if (targetUnit.defId === 'pebble_shield' && pebbleThornsPct > 0) {
-            const reflect = Math.round(enemy.atk * pebbleThornsPct)
-            this.damageEnemy(enemy, reflect, 10, '#34d399', false)
-          }
+          enemy.windupTimer = enemy.windupDuration
         }
       } else if (inSanctuaryRange) {
         enemy.isMoving = false
         enemy.attackTimer -= dt
         if (enemy.attackTimer <= 0) {
           enemy.attackTimer = enemy.attackInterval
-          enemy.attackAnim = 1
-          this.sanctuaryHp = Math.max(0, this.sanctuaryHp - enemy.atk)
-          this.sanctuaryHitFlash = 1
-          this.screenShake = Math.max(this.screenShake, enemy.isBoss ? 9 : 4)
-          soundEngine.playHit(true)
-          if (enemy.isBoss) {
-            this.spawnBossAttackFx(enemy, SANCTUARY_X + 20, GROUND_Y - 62)
-          } else if (isRangedEnemy) {
-            this.spawnProjectile(
-              enemy.x - enemy.radius * 0.6,
-              enemy.y - enemy.radius * 0.9,
-              SANCTUARY_X + 20,
-              GROUND_Y - 62,
-              enemy.defId === 'nightmare_bat' ? '#ec4899' : enemy.accentColor,
-              '#fdf4ff',
-              9,
-              0.2,
-            )
-            if (enemy.defId === 'nightmare_bat') {
-              this.spawnHitImpact(SANCTUARY_X + 20, GROUND_Y - 62, 36, '#c084fc', '#f472b6', 0, 0.3, 'void_vortex')
-            }
-          } else if (enemy.defId === 'spiky_hog') {
-            this.spawnHitImpact(SANCTUARY_X + 22, GROUND_Y - 60, 34, '#fb923c', '#fef3c7', -0.2, 0.22, 'claw')
-          }
-          this.spawnFloatingText(SANCTUARY_X + 12, GROUND_Y - 115, `-${enemy.atk}`, '#fb7185', 1.1)
-          this.spawnBurst(SANCTUARY_X + 22, GROUND_Y - 60, 5, '#fb7185', 'spark', 120)
+          enemy.windupTimer = enemy.windupDuration
         }
       } else {
         enemy.isMoving = true
@@ -1571,7 +1692,7 @@ export class GameSimulation {
       pr.life -= dt
       const frac = 1 - Math.max(0, pr.life / pr.maxLife)
       pr.x = pr.startX + (pr.targetX - pr.startX) * frac
-      pr.y = pr.startY + (pr.targetY - pr.startY) * frac
+      pr.y = pr.startY + (pr.targetY - pr.startY) * frac - Math.sin(frac * Math.PI) * (pr.arcHeight ?? 0)
     }
     this.projectiles = this.projectiles.filter((pr) => pr.life > 0)
 
@@ -1588,6 +1709,8 @@ export class GameSimulation {
 
     for (const ft of this.floatingTexts) {
       ft.life -= dt
+      ft.x += (ft.vx ?? 0) * dt
+      ft.vy += (ft.gravity ?? 0) * dt
       ft.y += ft.vy * dt
     }
     this.floatingTexts = this.floatingTexts.filter((ft) => ft.life > 0)
@@ -1648,6 +1771,8 @@ export class GameSimulation {
     coreColor: string,
     size: number,
     duration: number,
+    arcHeight = 0,
+    kind: ProjectileFx['kind'] = 'orb',
   ): void {
     this.projectiles.push({
       x: startX,
@@ -1661,6 +1786,8 @@ export class GameSimulation {
       size,
       life: duration,
       maxLife: duration,
+      arcHeight,
+      kind,
     })
   }
 
@@ -1705,12 +1832,16 @@ export class GameSimulation {
     isCrit = false,
     durationSec?: number,
     vy = -42,
+    vx = 0,
+    gravity = 0,
   ): void {
     const life = durationSec ?? (isCrit ? 1.05 : 0.85)
     this.floatingTexts.push({
       x,
       y,
+      vx,
       vy,
+      gravity,
       text,
       color,
       scale,
