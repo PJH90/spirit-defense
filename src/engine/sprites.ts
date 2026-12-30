@@ -2,42 +2,42 @@ import type { EnemyId, UnitId } from '../types/game'
 import { getEnemyAsset, getEnemySpriteSheet, getUnitAsset, getUnitSpriteSheet } from './unitAssets'
 
 const EVOLUTION_DISPLAY_HEIGHT: Record<UnitId, number> = {
-  water_jelly: 56,     // 유년기 (Normal)
-  pebble_shield: 82,   // 성장기 (Rare)
-  lightning_fox: 112,  // 성숙기 (SR)
-  galaxy_whale: 184,   // 완전체 (USR - 압도적 크기)
-  time_goddess: 230,   // 궁극체 (LEGEND - 최상위 거대 위엄)
+  water_jelly: 45,     // 유년기 (Normal)
+  pebble_shield: 66,   // 성장기 (Rare)
+  lightning_fox: 90,   // 성숙기 (SR)
+  galaxy_whale: 146,   // 완전체 (USR - 압도적 크기)
+  time_goddess: 182,   // 궁극체 (LEGEND - 최상위 거대 위엄)
 }
 
 // Square cell display size for normalized 256x256 4-frame sprite sheets
 const UNIT_SHEET_CELL_SIZE: Partial<Record<UnitId, number>> = {
-  water_jelly: 78,
-  pebble_shield: 90,
-  lightning_fox: 152,
+  water_jelly: 62,
+  pebble_shield: 72,
+  lightning_fox: 120,
 }
 
 const ENEMY_SHEET_CELL_SIZE: Partial<Record<EnemyId, number>> = {
-  ink_slime: 78,
-  spiky_hog: 100,
-  dark_turtle: 132,
-  nightmare_bat: 126,
-  boss_cloud_king: 210,
-  boss_iron_shell: 224,
-  boss_clockwork_golem: 248,
-  boss_star_eater: 266,
-  boss_void_emperor: 274,
+  ink_slime: 62,
+  spiky_hog: 80,
+  dark_turtle: 106,
+  nightmare_bat: 100,
+  boss_cloud_king: 168,
+  boss_iron_shell: 178,
+  boss_clockwork_golem: 196,
+  boss_star_eater: 210,
+  boss_void_emperor: 216,
 }
 
 export const ENEMY_DISPLAY_HEIGHT: Record<EnemyId, number> = {
-  ink_slime: 54,
-  spiky_hog: 70,
-  dark_turtle: 98,
-  nightmare_bat: 94,
-  boss_cloud_king: 172,
-  boss_iron_shell: 192,
-  boss_clockwork_golem: 214,
-  boss_star_eater: 224,
-  boss_void_emperor: 236,
+  ink_slime: 44,
+  spiky_hog: 56,
+  dark_turtle: 78,
+  nightmare_bat: 75,
+  boss_cloud_king: 138,
+  boss_iron_shell: 154,
+  boss_clockwork_golem: 172,
+  boss_star_eater: 180,
+  boss_void_emperor: 188,
 }
 
 export function drawStarShape(
