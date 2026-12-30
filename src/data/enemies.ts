@@ -296,10 +296,10 @@ export function generateStagePlan(stage: number): StagePlan {
   const bossId = STAGE_BOSS_CYCLE[idx]
   const baseBoss = ENEMY_MAP[bossId]
 
-  const baseHpRaw = Math.round(1350 * Math.pow(1.38, stage - 1) * (gimmick.baseHpMult ?? 1))
-  const finaleTempoMult = stage >= 9 ? 1.06 : 1
+  const baseHpRaw = Math.round(1350 * Math.pow(1.26, stage - 1) * (gimmick.baseHpMult ?? 1))
+  const finaleTempoMult = stage >= 9 ? 1.02 : 1
   const spawnRateMult = (gimmick.spawnRateMult ?? 1) * finaleTempoMult
-  const baseInterval = Math.max(1.75, 3.7 - stage * 0.17)
+  const baseInterval = Math.max(2.05, 3.6 - stage * 0.14)
   const spawnIntervalSec = Number((baseInterval / spawnRateMult).toFixed(2))
 
   let enemyPool: EnemyId[] = ['ink_slime', 'spiky_hog', 'dark_turtle']
@@ -317,22 +317,23 @@ export function generateStagePlan(stage: number): StagePlan {
 
   // Smooth region-tiered scaling aligned with unit unlock & level-up progression (+7.5%/lv)
   const regionHpBoost =
-    stage === 1 ? 1.06 : stage <= 3 ? 1.18 : stage <= 5 ? 1.24 : stage <= 8 ? 1.28 : 1.32
+    stage === 1 ? 1.08 : stage <= 3 ? 1.24 : stage === 4 ? 1.38 : stage === 5 ? 1.42 : stage <= 8 ? 1.04 : 1.06
   const regionAtkBoost =
-    stage === 1 ? 1.05 : stage <= 3 ? 1.16 : stage <= 5 ? 1.22 : stage <= 8 ? 1.24 : 1.28
+    stage === 1 ? 1.06 : stage <= 3 ? 1.22 : stage === 4 ? 1.32 : stage === 5 ? 1.36 : stage <= 8 ? 1.02 : 1.04
   const regionBossHpBoost =
-    stage === 1 ? 1.05 : stage === 2 ? 1.12 : stage === 3 ? 0.96 : stage === 4 ? 1.06 : stage <= 6 ? 1.2 : stage <= 8 ? 1.3 : 1.4
+    stage === 1 ? 1.08 : stage === 2 ? 1.18 : stage === 3 ? 1.06 : stage === 4 ? 0.86 : stage === 5 ? 0.48 : stage === 6 ? 0.16 : stage <= 8 ? 0.19 : stage === 9 ? 0.22 : 0.17
 
   const enemyHpScale =
-    (stage === 1 ? 0.88 : Math.pow(1.13, stage - 1)) * (gimmick.enemyHpMult ?? 1) * regionHpBoost
+    (stage === 1 ? 0.94 : Math.pow(1.06, stage - 1)) * (gimmick.enemyHpMult ?? 1) * regionHpBoost
   const enemyAtkScale =
-    (stage === 1 ? 0.88 : Math.pow(1.1, stage - 1)) * (gimmick.enemyAtkMult ?? 1) * regionAtkBoost
+    (stage === 1 ? 0.95 : Math.pow(1.045, stage - 1)) * (gimmick.enemyAtkMult ?? 1) * regionAtkBoost
 
   const bossHpScale =
-    (stage <= 2 ? 0.78 + (stage - 1) * 0.24 : Math.pow(1.11, Math.floor((stage - 1) / 2))) *
+    (stage <= 2 ? 0.82 + (stage - 1) * 0.24 : Math.pow(1.06, Math.floor((stage - 1) / 2))) *
     regionBossHpBoost
   const bossAtkScale =
-    (stage <= 2 ? 0.85 + (stage - 1) * 0.15 : Math.pow(1.07, Math.floor((stage - 1) / 2))) *
+    (stage <= 2 ? 0.88 + (stage - 1) * 0.15 : Math.pow(1.03, Math.floor((stage - 1) / 2))) *
+    (stage >= 6 ? 0.44 : stage === 5 ? 0.65 : 1) *
     regionAtkBoost
 
   return {

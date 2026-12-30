@@ -1277,15 +1277,15 @@ export class GameSimulation {
         const kb = enemy.knockbackPower * (1 - unit.knockbackResist)
         if (kb > 2) {
           if (enemy.isBoss) {
-            unit.knockbackVel = Math.max(-340, unit.knockbackVel - kb * 3.8)
+            unit.knockbackVel = Math.max(-240, unit.knockbackVel - kb * 2.4)
             unit.visualKnockbackOffset = Math.max(-28, unit.visualKnockbackOffset - 24)
-            // Boss slam shockwave also shoves nearby squishy allies within 90px
+            // Boss slam shockwave also shoves nearby squishy allies within 65px
             for (const ally of this.units) {
-              if (ally.uid !== unit.uid && ally.hp > 0 && Math.abs(ally.x - unit.x) <= 90) {
-                const splashKb = enemy.knockbackPower * 0.65 * (1 - ally.knockbackResist)
+              if (ally.uid !== unit.uid && ally.hp > 0 && Math.abs(ally.x - unit.x) <= 65) {
+                const splashKb = enemy.knockbackPower * 0.45 * (1 - ally.knockbackResist)
                 if (splashKb > 2) {
-                  ally.knockbackVel = Math.max(-260, ally.knockbackVel - splashKb * 3.0)
-                  ally.visualKnockbackOffset = Math.max(-18, ally.visualKnockbackOffset - 14)
+                  ally.knockbackVel = Math.max(-180, ally.knockbackVel - splashKb * 2.1)
+                  ally.visualKnockbackOffset = Math.max(-16, ally.visualKnockbackOffset - 12)
                 }
               }
             }
