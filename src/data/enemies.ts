@@ -317,11 +317,11 @@ export function generateStagePlan(stage: number): StagePlan {
 
   // Smooth region-tiered scaling aligned with unit unlock & level-up progression (+7.5%/lv)
   const regionHpBoost =
-    stage === 1 ? 1.08 : stage <= 3 ? 1.24 : stage === 4 ? 1.38 : stage === 5 ? 1.42 : stage <= 8 ? 1.04 : 1.06
+    stage === 1 ? 1.08 : stage === 2 ? 1.24 : stage === 3 ? 1.38 : stage === 4 ? 1.74 : stage === 5 ? 1.76 : stage <= 8 ? 1.34 : 1.38
   const regionAtkBoost =
-    stage === 1 ? 1.06 : stage <= 3 ? 1.22 : stage === 4 ? 1.32 : stage === 5 ? 1.36 : stage <= 8 ? 1.02 : 1.04
+    stage === 1 ? 1.06 : stage === 2 ? 1.22 : stage === 3 ? 1.36 : stage === 4 ? 1.66 : stage === 5 ? 1.68 : stage <= 8 ? 1.3 : 1.34
   const regionBossHpBoost =
-    stage === 1 ? 1.08 : stage === 2 ? 1.18 : stage === 3 ? 1.06 : stage === 4 ? 0.86 : stage === 5 ? 0.48 : stage === 6 ? 0.16 : stage <= 8 ? 0.19 : stage === 9 ? 0.22 : 0.17
+    stage === 1 ? 1.08 : stage === 2 ? 1.18 : stage === 3 ? 1.16 : stage === 4 ? 1.12 : stage === 5 ? 0.66 : stage === 6 ? 0.25 : stage <= 8 ? 0.28 : stage === 9 ? 0.3 : 0.27
 
   const enemyHpScale =
     (stage === 1 ? 0.94 : Math.pow(1.06, stage - 1)) * (gimmick.enemyHpMult ?? 1) * regionHpBoost
