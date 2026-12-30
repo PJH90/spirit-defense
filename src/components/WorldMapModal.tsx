@@ -258,17 +258,22 @@ export function WorldMapModal({
           </div>
         </div>
 
-        {/* Small Corner Debug / QA Helper Button */}
-        <button
-          id="btn-debug-unlock-all"
-          type="button"
-          onClick={onDebugUnlockAll}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-600/70 bg-slate-800/80 px-2 py-1 text-[10px] font-bold text-slate-300 transition hover:border-amber-300/60 hover:text-amber-200 active:scale-95"
-          title="개발 및 테스트용: 보유 골드 +1000G 추가"
-        >
-          <Wrench className="h-3 w-3" />
-          <span>테스트용: 골드 +1000G</span>
-        </button>
+        {/* Small Corner Debug / QA Helper Button + Discreet Version */}
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          <button
+            id="btn-debug-unlock-all"
+            type="button"
+            onClick={onDebugUnlockAll}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-600/70 bg-slate-800/80 px-2 py-1 text-[10px] font-bold text-slate-300 transition hover:border-amber-300/60 hover:text-amber-200 active:scale-95"
+            title="개발 및 테스트용: 보유 골드 +1000G 추가"
+          >
+            <Wrench className="h-3 w-3" />
+            <span>테스트용: 골드 +1000G</span>
+          </button>
+          <span className="select-none font-mono text-[9px] leading-none text-slate-500/70">
+            {__APP_VERSION__}
+          </span>
+        </div>
       </footer>
     </div>
   )
