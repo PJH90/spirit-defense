@@ -333,7 +333,7 @@ export function App() {
             </div>
 
             <h1 className="font-display mt-1 text-2xl leading-tight text-amber-100 drop-shadow sm:mt-3 sm:text-4xl">
-              쪼꼬미 정령 &amp; 수호신 디펜스
+              쪼꼬미 수호신 대전
             </h1>
 
             <p className="short-hide mt-2 max-w-lg text-xs leading-relaxed text-slate-200 sm:text-sm">

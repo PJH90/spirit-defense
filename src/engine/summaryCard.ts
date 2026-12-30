@@ -43,7 +43,7 @@ export function renderSummaryCardCanvas(summary: RunSummary, bestWave: number): 
   // Header
   ctx.fillStyle = '#fde68a'
   ctx.font = "700 28px 'Jua', 'Noto Sans KR', sans-serif"
-  ctx.fillText('쪼꼬미 정령 & 수호신 디펜스', 44, 68)
+  ctx.fillText('쪼꼬미 수호신 대전', 44, 68)
 
   ctx.fillStyle = '#93c5fd'
   ctx.font = "500 15px 'Noto Sans KR', sans-serif"
@@ -206,7 +206,7 @@ export async function copySummaryCardToClipboard(
   // 2. Fallback: copy shareable text summary
   const mvp = UNIT_MAP[summary.highestRarityUnit]
   const text = [
-    `[쪼꼬미 정령 & 수호신 디펜스]`,
+    `[쪼꼬미 수호신 대전]`,
     summary.nearMissHeadline,
     `• 도달 웨이브: WAVE ${summary.waveReached} (최고 WAVE ${bestWave})`,
     `• 최고 등급 소환: [${mvp.rarityLabel}] ${mvp.name}`,
