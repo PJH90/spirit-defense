@@ -90,58 +90,80 @@
   }
 
   .short-top-wrap {
-    padding-top: 4px !important;
-    padding-bottom: 2px !important;
-    padding-left: 8px !important;
-    padding-right: 8px !important;
+    padding-top: 2px !important;
+    padding-bottom: 1px !important;
+    padding-left: max(6px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(6px, env(safe-area-inset-right, 0px)) !important;
   }
 
   .short-top-panel {
-    padding: 4px 8px !important;
-    border-radius: 12px !important;
+    padding: 2px 6px !important;
+    border-radius: 10px !important;
     flex-wrap: nowrap !important;
-    gap: 6px !important;
+    gap: 4px !important;
+  }
+
+  .short-top-panel button {
+    min-height: 26px !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    font-size: 10px !important;
   }
 
   .short-canvas-wrap {
-    padding-top: 2px !important;
-    padding-bottom: 2px !important;
-    padding-left: 8px !important;
-    padding-right: 8px !important;
+    padding-top: 1px !important;
+    padding-bottom: 1px !important;
+    padding-left: max(6px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(6px, env(safe-area-inset-right, 0px)) !important;
   }
 
   .short-bottom-wrap {
-    padding-top: 2px !important;
-    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
-    padding-left: max(8px, env(safe-area-inset-left, 0px)) !important;
-    padding-right: max(8px, env(safe-area-inset-right, 0px)) !important;
+    padding-top: 1px !important;
+    padding-bottom: max(3px, env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: max(6px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(6px, env(safe-area-inset-right, 0px)) !important;
   }
 
   .short-bottom-panel {
-    padding: 5px 6px !important;
-    border-radius: 14px !important;
-    gap: 6px !important;
+    padding: 3px 5px !important;
+    border-radius: 12px !important;
+    gap: 5px !important;
     flex-direction: row !important;
     align-items: stretch !important;
   }
 
   .short-mana-box {
-    width: 178px !important;
-    padding: 6px 8px !important;
+    width: 146px !important;
+    padding: 3px 6px !important;
     flex-direction: column !important;
     justify-content: space-between !important;
-    gap: 4px !important;
+    gap: 2px !important;
+  }
+
+  .short-mana-value {
+    font-size: 13px !important;
+  }
+
+  .short-mana-bar {
+    height: 4px !important;
+    margin-top: 2px !important;
+  }
+
+  .short-mana-btn {
+    min-height: 24px !important;
+    padding: 2px 4px !important;
+    border-radius: 8px !important;
   }
 
   .short-summon-card {
-    padding: 4px 4px !important;
-    min-height: 82px !important;
-    border-radius: 10px !important;
+    padding: 2px 3px !important;
+    min-height: 52px !important;
+    border-radius: 9px !important;
   }
 
   .short-portrait {
-    width: 34px !important;
-    height: 34px !important;
+    width: 24px !important;
+    height: 24px !important;
   }
 
   .short-title-portrait {

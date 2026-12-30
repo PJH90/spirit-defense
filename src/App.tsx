@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BottomControls } from './components/BottomControls'
 import { CodexModal } from './components/CodexModal'
 import { DeckUpgradeModal } from './components/DeckUpgradeModal'
-import { RelicModal } from './components/RelicModal'
 import { ResultModal } from './components/ResultModal'
 import { StageClearModal } from './components/StageClearModal'
 import { SummonBanner } from './components/SummonBanner'
@@ -171,10 +170,6 @@ export function App() {
 
   const handleToggleSfx = useCallback(() => {
     setSfxEnabled(soundManager.toggleSfx())
-  }, [])
-
-  const handleSelectRelic = useCallback((relicId: string) => {
-    simRef.current?.selectRelic(relicId)
   }, [])
 
   const handleRetire = useCallback(() => {
@@ -419,16 +414,6 @@ export function App() {
           onOpenDeck={() => setDeckOpen(true)}
           onOpenCodex={() => setCodexOpen(true)}
           onDebugUnlockAll={handleDebugUnlockAll}
-        />
-      )}
-
-      {/* Wave Clear Roguelike Relic Selection Modal */}
-      {hud.phase === 'relic_select' && hud.relicChoices.length > 0 && (
-        <RelicModal
-          waveCleared={hud.wave}
-          choices={hud.relicChoices}
-          activeRelics={hud.activeRelics}
-          onSelect={handleSelectRelic}
         />
       )}
 

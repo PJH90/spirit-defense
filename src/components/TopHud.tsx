@@ -14,7 +14,6 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { RELIC_MAP } from '../data/relics'
 import type { HudSnapshot, SaveData } from '../types/game'
 
 interface TopHudProps {
@@ -251,9 +250,12 @@ export function TopHud({
         </div>
       </div>
 
-      {/* Stage Environmental Gimmick Banner + Collected Relics Strip */}
-      <div className="mx-auto mt-1 flex max-w-[1360px] items-center justify-between gap-2 overflow-x-auto pb-0.5 game-scroll">
-        {/* Environmental Gimmick Pill */}
+      {/* Stage Environmental Gimmick Banner (hidden on mobile unless 3+ failures tip is unlocked) */}
+      <div
+        className={`mx-auto mt-1 flex max-w-[1360px] items-center justify-between gap-2 overflow-x-auto pb-0.5 game-scroll ${
+          hud.stageFailures >= 3 ? '' : 'short-hide'
+        }`}
+      >
         <div
           id="stage-gimmick-banner"
           title={hud.stageFailures >= 3 ? hud.gimmick.tip : undefined}
@@ -272,28 +274,6 @@ export function TopHud({
             </span>
           )}
         </div>
-
-        {/* Collected Roguelike Relics */}
-        {hud.activeRelics.length > 0 && (
-          <div id="active-relics-strip" className="flex shrink-0 items-center gap-1">
-            <span className="short-hide text-[11px] font-bold text-amber-200/80">보유 유물</span>
-            {hud.activeRelics.map((item) => {
-              const relic = RELIC_MAP[item.id]
-              if (!relic) return null
-              return (
-                <div
-                  key={item.id}
-                  title={`${relic.name}: ${relic.shortEffect}`}
-                  className="flex shrink-0 items-center gap-1 rounded-lg border border-amber-300/30 bg-[#1a253b]/90 px-2 py-0.5 text-[11px] font-medium text-amber-50"
-                >
-                  <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: relic.accent }} />
-                  <span>{relic.name}</span>
-                  {item.stacks > 1 && <span className="font-bold text-amber-300">x{item.stacks}</span>}
-                </div>
-              )
-            })}
-          </div>
-        )}
       </div>
     </header>
   )
