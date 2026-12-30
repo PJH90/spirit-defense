@@ -26,7 +26,7 @@ import type {
   UnitId,
 } from '../types/game'
 import { soundEngine } from './audio'
-import { getUnitLevelMultiplier, persistSaveData, recordStageVictory, recordUnitSummon } from './storage'
+import { getUnitLevelMultiplier, markTacticalHintShown, persistSaveData, recordStageVictory, recordUnitSummon } from './storage'
 
 export const WORLD_WIDTH = 1200
 export const WORLD_HEIGHT = 480
@@ -91,6 +91,8 @@ export class GameSimulation {
   public screenShake = 0
   public screenFlash = 0
   public screenFlashColor = '#fde047'
+  public tacticalHintText: string | null = null
+  private tacticalHintTimer = 0
 
   public runShards = 0
   public enemiesDefeated = 0
@@ -223,9 +225,11 @@ export class GameSimulation {
     this.wave = stageNum
     this.waveElapsed = 0
     this.stagePlan = generateStagePlan(stageNum)
-    this.spawnTimer = 2.6
+    this.spawnTimer = 1.6
     this.spawnIndex = 0
     this.lastBossSeen = null
+    this.tacticalHintText = null
+    this.tacticalHintTimer = 0
 
     // Stage-by-stage clean reset:
     // 1) Clear all allied and enemy units & transient VFX
@@ -587,25 +591,31 @@ export class GameSimulation {
       }
     }
 
-    // 3. Global time-stop timer decay
+    // 3. Global time-stop & tactical hint timer decay
     if (this.timeStopGlobalTimer > 0) {
       this.timeStopGlobalTimer = Math.max(0, this.timeStopGlobalTimer - dt)
     }
+    if (this.tacticalHintTimer > 0) {
+      this.tacticalHintTimer = Math.max(0, this.tacticalHintTimer - clampedDt)
+      if (this.tacticalHintTimer <= 0) {
+        this.tacticalHintText = null
+      }
+    }
 
-    // 4. Continuous stage enemy spawning with smooth early-to-late pacing ramp
+    // 4. Continuous stage enemy spawning with balanced early-to-late pacing ramp
     this.spawnTimer -= dt
     if (this.spawnTimer <= 0 && this.enemyBaseHp > 0) {
-      // Early stage (0..28s): gentler spawn interval & 75%->100% stat ramp
+      // Early stage (0..24s): 85%->100% stat ramp
       // Mid-late stage (>35s or crisis): tighter spawns & up to +15% stats so late wave stays tense
-      const earlyFrac = Math.min(1, this.waveElapsed / 28)
+      const earlyFrac = Math.min(1, this.waveElapsed / 24)
       const lateFrac = Math.max(0, Math.min(1, (this.waveElapsed - 35) / 40))
-      const intervalMult = (1.32 - 0.32 * earlyFrac) * (this.baseCrisisTriggered ? 0.85 : 1 - 0.08 * lateFrac)
-      const statRamp = (0.75 + 0.25 * earlyFrac) * (1 + 0.15 * lateFrac)
+      const intervalMult = (1.16 - 0.16 * earlyFrac) * (this.baseCrisisTriggered ? 0.85 : 1 - 0.08 * lateFrac)
+      const statRamp = (0.85 + 0.15 * earlyFrac) * (1 + 0.15 * lateFrac)
 
       this.spawnTimer = this.stagePlan.spawnIntervalSec * intervalMult
       const pool = this.stagePlan.enemyPool
-      // First 2 spawns use lighter front of pool if available
-      const enemyId = this.spawnIndex < 2 && pool.includes('ink_slime') ? 'ink_slime' : pool[this.spawnIndex % pool.length]
+      // First spawn uses lighter front of pool if available
+      const enemyId = this.spawnIndex < 1 && pool.includes('ink_slime') ? 'ink_slime' : pool[this.spawnIndex % pool.length]
       this.spawnIndex += 1
       this.spawnEnemy(enemyId, this.stagePlan.enemyHpScale * statRamp, this.stagePlan.enemyAtkScale * statRamp)
     }
@@ -1266,8 +1276,23 @@ export class GameSimulation {
           enemy.defId === 'nightmare_bat' || enemy.defId === 'boss_void_emperor' ? 'void' : 'fire'
         const kb = enemy.knockbackPower * (1 - unit.knockbackResist)
         if (kb > 2) {
-          unit.knockbackVel = Math.max(-110, unit.knockbackVel - kb * 1.35)
-          unit.visualKnockbackOffset = Math.max(-24, unit.visualKnockbackOffset - (enemy.isBoss ? 22 : 12))
+          if (enemy.isBoss) {
+            unit.knockbackVel = Math.max(-340, unit.knockbackVel - kb * 3.8)
+            unit.visualKnockbackOffset = Math.max(-28, unit.visualKnockbackOffset - 24)
+            // Boss slam shockwave also shoves nearby squishy allies within 90px
+            for (const ally of this.units) {
+              if (ally.uid !== unit.uid && ally.hp > 0 && Math.abs(ally.x - unit.x) <= 90) {
+                const splashKb = enemy.knockbackPower * 0.65 * (1 - ally.knockbackResist)
+                if (splashKb > 2) {
+                  ally.knockbackVel = Math.max(-260, ally.knockbackVel - splashKb * 3.0)
+                  ally.visualKnockbackOffset = Math.max(-18, ally.visualKnockbackOffset - 14)
+                }
+              }
+            }
+          } else {
+            unit.knockbackVel = Math.max(-110, unit.knockbackVel - kb * 1.35)
+            unit.visualKnockbackOffset = Math.max(-24, unit.visualKnockbackOffset - 12)
+          }
         }
         soundEngine.playHit(enemy.isBoss)
         const hitX = unit.x + unit.radius * 0.35
@@ -1490,9 +1515,29 @@ export class GameSimulation {
   private cleanupDeadEntities(shardDropMult: number): void {
     const manaCfg = this.getManaConfig()
 
+    const hasFrontlineTank = this.units.some(
+      (u) => u.hp > 0 && (u.defId === 'water_jelly' || u.defId === 'pebble_shield'),
+    )
+
     this.units = this.units.filter((u) => {
       if (u.hp > 0) return true
       this.spawnBurst(u.x, u.y - u.radius * 0.7, 12, '#e2e8f0', 'star', 110)
+
+      const isRangedOrBackline =
+        u.defId === 'lightning_fox' || u.defId === 'galaxy_whale' || u.defId === 'time_goddess'
+      if (
+        isRangedOrBackline &&
+        !hasFrontlineTank &&
+        u.age < 5.5 &&
+        !this.saveData.tacticalHintShown &&
+        !this.tacticalHintText
+      ) {
+        this.tacticalHintText = '원거리 정령은 체력이 약해요! 앞을 막아줄 친구를 먼저 세워보세요.'
+        this.tacticalHintTimer = 5.0
+        const updated = markTacticalHintShown(this.saveData)
+        this.saveData = updated
+        this.onSaveUpdated(updated)
+      }
       return false
     })
 
@@ -1916,6 +1961,7 @@ export class GameSimulation {
       alliesCount: this.units.length,
       enemiesCount: this.enemies.length,
       bannerEvent: this.bannerEvent,
+      tacticalHintText: this.tacticalHintText,
       stageClearResult: this.stageClearResult,
       summary: this.summary,
     }

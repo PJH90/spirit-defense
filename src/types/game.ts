@@ -445,6 +445,7 @@ export interface HudSnapshot {
   alliesCount: number
   enemiesCount: number
   bannerEvent: SummonBannerEvent | null
+  tacticalHintText: string | null
   stageClearResult: StageClearResult | null
   summary: RunSummary | null
 }
@@ -475,4 +476,6 @@ export interface SaveData {
   totalKills: number
   codex: Record<UnitId, CodexEntry>
   shrine: ShrineUpgrades
+  tutorialCompleted?: boolean
+  tacticalHintShown?: boolean
 }

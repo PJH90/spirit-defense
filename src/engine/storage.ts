@@ -129,6 +129,8 @@ export function loadSaveData(): SaveData {
         ...structuredClone(DEFAULT_SAVE.shrine),
         ...(parsed.shrine ?? {}),
       },
+      tutorialCompleted: Boolean(parsed.tutorialCompleted),
+      tacticalHintShown: Boolean(parsed.tacticalHintShown),
     }
   } catch {
     return structuredClone(DEFAULT_SAVE)
@@ -331,6 +333,20 @@ export function buyShrineUpgrade(data: SaveData, key: keyof ShrineUpgrades): Sav
       [key]: currentLv + 1,
     },
   }
+  persistSaveData(next)
+  return next
+}
+
+export function markTutorialCompleted(data: SaveData): SaveData {
+  if (data.tutorialCompleted) return data
+  const next: SaveData = { ...data, tutorialCompleted: true }
+  persistSaveData(next)
+  return next
+}
+
+export function markTacticalHintShown(data: SaveData): SaveData {
+  if (data.tacticalHintShown) return data
+  const next: SaveData = { ...data, tacticalHintShown: true }
   persistSaveData(next)
   return next
 }

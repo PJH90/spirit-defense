@@ -7,6 +7,7 @@ import { ResultModal } from './components/ResultModal'
 import { StageClearModal } from './components/StageClearModal'
 import { SummonBanner } from './components/SummonBanner'
 import { TopHud } from './components/TopHud'
+import { TutorialOverlay } from './components/TutorialOverlay'
 import { UnitPortrait } from './components/UnitPortrait'
 import { WorldMapModal } from './components/WorldMapModal'
 import { UNITS } from './data/units'
@@ -17,6 +18,7 @@ import {
   addDebugGold,
   buyShrineUpgrade,
   loadSaveData,
+  markTutorialCompleted,
   reorderEquippedDeck,
   toggleEquipUnit,
   upgradeUnitLevel,
@@ -288,6 +290,23 @@ export function App() {
 
           {/* High-tier USR / Legendary Golden Entrance Banner */}
           <SummonBanner event={hud.bannerEvent} />
+
+          {/* 1-Time Contextual Reactive Tactical Hint Bubble */}
+          {hud.tacticalHintText && hud.phase === 'playing' && (
+            <div className="pointer-events-none absolute top-3 left-1/2 z-25 w-[92%] max-w-md -translate-x-1/2 animate-modal-pop">
+              <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-300/85 bg-[#101b30]/95 px-4 py-2 text-center text-xs font-bold text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.35)] sm:text-sm">
+                <span>💡 {hud.tacticalHintText}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Stage 1 Interactive Spotlight Tutorial (only once) */}
+          {hud.phase === 'playing' && hud.wave === 1 && !saveData.tutorialCompleted && (
+            <TutorialOverlay
+              hud={hud}
+              onComplete={() => setSaveData((prev) => markTutorialCompleted(prev))}
+            />
+          )}
 
           {/* Pause Overlay */}
           {hud.phase === 'playing' && hud.isPaused && (

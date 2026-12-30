@@ -148,6 +148,19 @@ export function ResultModal({
                 <span>도감 · 축복</span>
               </button>
             </div>
+
+            {!summary.isVictory && (
+              <div className="rounded-xl border border-sky-400/25 bg-sky-950/35 px-3 py-1.5 text-center text-[11px] font-medium text-sky-200/90">
+                💡{' '}
+                {
+                  [
+                    '든든한 방패가 앞을 막아줄 때 원거리 정령이 빛을 발합니다.',
+                    '초반에는 마나 샘을 한두 번 올린 뒤 물량을 모으는 것도 방법입니다.',
+                    '막히는 스테이지는 이전 스테이지에서 골드를 모아 레벨업 후 도전해 보세요.',
+                  ][(summary.waveReached + summary.durationSec) % 3]
+                }
+              </div>
+            )}
           </div>
         </div>
       </div>
