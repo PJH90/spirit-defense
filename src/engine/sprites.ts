@@ -187,19 +187,19 @@ export function drawUnitSprite(
     const fps =
       unitId === 'lightning_fox'
         ? isMoving
-          ? 24
-          : 11
+          ? 14
+          : 7
         : unitId === 'pebble_shield'
           ? isMoving
-            ? 14
+            ? 9.5
             : 0
           : unitId === 'time_goddess'
             ? isMoving
-              ? 16
-              : 12
+              ? 10
+              : 8
             : isMoving
-              ? 16
-              : 10
+              ? 10.5
+              : 6.5
 
     // Smooth ping-pong + sub-frame blend (planted stance Frame 1 when shielder stops to guard/strike)
     const sample =
@@ -1162,25 +1162,25 @@ export function drawEnemySprite(
     const fps =
       enemyId === 'spiky_hog'
         ? isMoving
-          ? 26
-          : 12
+          ? 15
+          : 7.5
         : enemyId === 'dark_turtle' || enemyId === 'boss_iron_shell'
           ? isMoving
-            ? 12
+            ? 8.5
             : 0
           : enemyId === 'boss_clockwork_golem'
             ? isMoving
-              ? 13
-              : 9
+              ? 9
+              : 6
             : enemyId === 'nightmare_bat' || enemyId === 'boss_star_eater'
-              ? 18
+              ? 11
               : enemyId === 'boss_void_emperor'
-                ? 15
+                ? 9.5
                 : enemyId === 'boss_cloud_king'
-                  ? 15
+                  ? 9
                   : isMoving
-                    ? 16
-                    : 10
+                    ? 10
+                    : 6
     const sample =
       isFrozen || fps <= 0
         ? {

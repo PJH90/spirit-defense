@@ -610,7 +610,8 @@ export function preloadAllUnitAssets(): Promise<void> {
       const img = await loadImage(src)
       if (!img) return
       try {
-        unitSheetCache[unitId] = processNormalizedSpriteSheet(img, 4, false)
+        const frameCount = Math.max(1, Math.round(img.width / Math.max(1, img.height)))
+        unitSheetCache[unitId] = processNormalizedSpriteSheet(img, frameCount, false)
         notifyListeners()
       } catch {
         // Fallback to single-frame illustration
@@ -665,9 +666,10 @@ export function preloadAllUnitAssets(): Promise<void> {
       const img = await loadImage(src)
       if (!img) return
       try {
+        const frameCount = Math.max(1, Math.round(img.width / Math.max(1, img.height)))
         const ghostColors: [string, string] | undefined =
           enemyId === 'spiky_hog' ? ['#9333ea', '#fb923c'] : undefined
-        enemySheetCache[enemyId] = processNormalizedSpriteSheet(img, 4, true, ghostColors)
+        enemySheetCache[enemyId] = processNormalizedSpriteSheet(img, frameCount, true, ghostColors)
         notifyListeners()
       } catch {
         // Fallback to single-frame illustration
