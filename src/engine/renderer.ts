@@ -1462,8 +1462,9 @@ function drawVoidRift(
   const clamped = Math.max(0, Math.min(1, hpRatio))
 
   if (asset?.ready) {
+    const isDestroyed = stateId === 'dark_gate_destroyed'
     // +10% larger scale for imposing enemy gate presence
-    const drawH = stateId === 'dark_gate_destroyed' ? 183 : 216
+    const drawH = isDestroyed ? 183 : 216
     const aspect = asset.width / Math.max(1, asset.height)
     const drawW = drawH * aspect
 
@@ -1473,8 +1474,8 @@ function drawVoidRift(
     ctx.ellipse(0, -4, drawW * 0.45, 17, 0, 0, Math.PI * 2)
     ctx.fill()
 
-    // Pulsing dark portal aura behind gate (intensifies in <=50% HP crisis, vanishes when destroyed)
-    if (stateId !== 'dark_gate_destroyed') {
+    // Pulsing dark portal aura & rotating abyss rune behind gate (intensifies in <=50% HP crisis, vanishes when destroyed)
+    if (!isDestroyed) {
       const pulse = 1 + Math.sin(t * (crisisTriggered ? 7.2 : 3.8)) * 0.08
       const glowR = (crisisTriggered ? 136 : 108) * pulse
       const glow = ctx.createRadialGradient(0, -drawH * 0.5, 14, 0, -drawH * 0.5, glowR)
@@ -1485,8 +1486,36 @@ function drawVoidRift(
       ctx.beginPath()
       ctx.arc(0, -drawH * 0.5, glowR, 0, Math.PI * 2)
       ctx.fill()
+
+      // Rotating ground abyss rune ring
+      ctx.save()
+      ctx.translate(0, -8)
+      ctx.scale(1, 0.32)
+      ctx.rotate(-t * (crisisTriggered ? 1.5 : 0.85))
+      ctx.strokeStyle = crisisTriggered ? 'rgba(251, 113, 133, 0.58)' : 'rgba(168, 85, 247, 0.48)'
+      ctx.lineWidth = crisisTriggered ? 3.5 : 2.5
+      ctx.setLineDash([14, 10])
+      ctx.beginPath()
+      ctx.arc(0, 0, drawW * 0.5, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.rotate(t * 2.1)
+      ctx.strokeStyle = crisisTriggered ? 'rgba(244, 63, 94, 0.42)' : 'rgba(192, 132, 252, 0.35)'
+      ctx.lineWidth = 2
+      ctx.setLineDash([7, 11])
+      ctx.beginPath()
+      ctx.arc(0, 0, drawW * 0.6, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
     }
 
+    // Subtle breathing pulse on intact gate so it feels alive
+    const breatheX = isDestroyed ? 1 : 1 + Math.sin(t * (crisisTriggered ? 5.2 : 2.6)) * 0.014
+    const breatheY = isDestroyed ? 1 : 1 - Math.sin(t * (crisisTriggered ? 5.2 : 2.6)) * 0.014
+    ctx.save()
+    ctx.scale(breatheX, breatheY)
+    if (isDestroyed) {
+      ctx.globalAlpha = 0.72
+    }
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(asset.sprite, -drawW * 0.5, -drawH, drawW, drawH)
@@ -1495,7 +1524,103 @@ function drawVoidRift(
       ctx.save()
       ctx.globalAlpha = Math.min(0.75, hitFlash * 0.85)
       ctx.drawImage(asset.flashSprite, -drawW * 0.5, -drawH, drawW, drawH)
+      ctx.strokeStyle = crisisTriggered ? '#fda4af' : '#e879f9'
+      ctx.lineWidth = 3.2
+      ctx.beginPath()
+      ctx.arc(-drawW * 0.14, -drawH * 0.46, drawW * 0.34 * (1.15 - hitFlash * 0.3), Math.PI - 0.9, Math.PI + 0.9)
+      ctx.stroke()
       ctx.restore()
+    }
+    ctx.restore()
+
+    // Active Swirling Void Vortex & Crackling Lightning inside the portal arch
+    if (!isDestroyed) {
+      const portalCx = 0
+      const portalCy = -drawH * 0.44
+      const swirlR = drawW * 0.25
+      const swirlSpeed = crisisTriggered ? 4.2 : 2.3
+
+      ctx.save()
+      ctx.translate(portalCx, portalCy)
+
+      // Swirling energy arcs
+      for (let i = 0; i < 4; i++) {
+        ctx.save()
+        ctx.rotate(t * swirlSpeed + (i * Math.PI) / 2)
+        ctx.strokeStyle =
+          crisisTriggered
+            ? i % 2 === 0
+              ? 'rgba(251, 113, 133, 0.72)'
+              : 'rgba(253, 186, 116, 0.55)'
+            : i % 2 === 0
+              ? 'rgba(192, 132, 252, 0.68)'
+              : 'rgba(244, 114, 182, 0.5)'
+        ctx.lineWidth = 2.6
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.arc(0, 0, swirlR * (0.45 + (i % 2) * 0.3), 0, Math.PI * 0.85)
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      // Inner pulsing void core
+      const corePulse = 0.75 + Math.sin(t * (crisisTriggered ? 8 : 4.5)) * 0.25
+      const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, swirlR * 0.65 * corePulse)
+      coreGrad.addColorStop(0, crisisTriggered ? 'rgba(254, 205, 211, 0.8)' : 'rgba(233, 213, 255, 0.72)')
+      coreGrad.addColorStop(0.5, crisisTriggered ? 'rgba(244, 63, 94, 0.45)' : 'rgba(147, 51, 234, 0.4)')
+      coreGrad.addColorStop(1, 'rgba(88, 28, 135, 0)')
+      ctx.fillStyle = coreGrad
+      ctx.beginPath()
+      ctx.arc(0, 0, swirlR * 0.65 * corePulse, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Crackling void lightning bolts around portal arch
+      const boltCount = crisisTriggered ? 3 : 2
+      for (let b = 0; b < boltCount; b++) {
+        const flicker = Math.sin(t * 22 + b * 4.7)
+        if (flicker > 0.25) {
+          const baseA = t * 1.4 + b * 2.3
+          const r0 = swirlR * 0.55
+          const r1 = swirlR * 1.35
+          const midA = baseA + Math.sin(t * 35 + b) * 0.35
+          ctx.strokeStyle = crisisTriggered ? 'rgba(254, 205, 211, 0.82)' : 'rgba(216, 180, 254, 0.78)'
+          ctx.lineWidth = 1.8
+          ctx.beginPath()
+          ctx.moveTo(Math.cos(baseA) * r0, Math.sin(baseA) * r0)
+          ctx.lineTo(Math.cos(midA) * ((r0 + r1) * 0.52), Math.sin(midA) * ((r0 + r1) * 0.52))
+          ctx.lineTo(Math.cos(baseA + 0.12) * r1, Math.sin(baseA + 0.12) * r1)
+          ctx.stroke()
+        }
+      }
+      ctx.restore()
+
+      // Rising void embers / dark spirit wisps
+      const emberCount = crisisTriggered ? 8 : 5
+      for (let i = 0; i < emberCount; i++) {
+        const phase = (t * (0.55 + (i % 3) * 0.15) + i * 0.23) % 1
+        const ex = Math.sin(t * 2.1 + i * 1.9) * (drawW * 0.34)
+        const ey = -18 - phase * (drawH * 0.94)
+        const ea = Math.sin(phase * Math.PI) * 0.82
+        ctx.fillStyle = crisisTriggered
+          ? `rgba(251, 113, 133, ${ea})`
+          : i % 2 === 0
+            ? `rgba(192, 132, 252, ${ea})`
+            : `rgba(244, 114, 182, ${ea})`
+        ctx.beginPath()
+        ctx.arc(ex, ey, 2.2 + (i % 2) * 1.2, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    } else {
+      // Destroyed gate smoking embers
+      for (let i = 0; i < 5; i++) {
+        const phase = (t * 0.5 + i * 0.21) % 1
+        const sx = Math.sin(i * 2.1 + t) * 24 + (i - 2) * 13
+        const sy = -28 - phase * 108
+        ctx.fillStyle = `rgba(71, 85, 105, ${(1 - phase) * 0.45})`
+        ctx.beginPath()
+        ctx.arc(sx, sy, 10 + phase * 18, 0, Math.PI * 2)
+        ctx.fill()
+      }
     }
 
     // Enemy Base Siege HP Bar & Stage Label positioned cleanly above gate spires
@@ -1513,7 +1638,7 @@ function drawVoidRift(
 
     ctx.font = "700 12px 'Jua', sans-serif"
     ctx.textAlign = 'center'
-    ctx.fillStyle = stateId === 'dark_gate_destroyed' ? '#cbd5e1' : '#fda4af'
+    ctx.fillStyle = isDestroyed ? '#cbd5e1' : '#fda4af'
     ctx.strokeStyle = 'rgba(15,23,42,0.88)'
     ctx.lineWidth = 3.2
     ctx.strokeText(`어둠의 문 S${stage}`, 0, barY - 6)

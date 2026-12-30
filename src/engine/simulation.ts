@@ -734,6 +734,14 @@ export class GameSimulation {
 
     this.enemies.push(enemy)
     this.spawnBurst(RIFT_X - 20, GROUND_Y - def.radius, def.isBoss ? 28 : 8, def.accentColor, 'ring', def.isBoss ? 180 : 90)
+    this.groundRings.push({
+      x: RIFT_X - 10,
+      y: GROUND_Y + 4,
+      maxRadius: def.isBoss ? 140 : 62,
+      color: def.isBoss ? '#fb7185' : this.baseCrisisTriggered ? '#f43f5e' : '#a855f7',
+      life: def.isBoss ? 0.55 : 0.36,
+      maxLife: def.isBoss ? 0.55 : 0.36,
+    })
 
     if (def.isBoss) {
       this.lastBossSeen = { name, hp: maxHp, maxHp }
