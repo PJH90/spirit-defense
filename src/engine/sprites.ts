@@ -187,19 +187,19 @@ export function drawUnitSprite(
     const fps =
       unitId === 'lightning_fox'
         ? isMoving
-          ? 14
-          : 7
+          ? 12
+          : 6
         : unitId === 'pebble_shield'
           ? isMoving
-            ? 9.5
+            ? 8
             : 0
           : unitId === 'time_goddess'
             ? isMoving
-              ? 10
-              : 8
-            : isMoving
-              ? 10.5
+              ? 8
               : 6.5
+            : isMoving
+              ? 8
+              : 5
 
     // Smooth ping-pong + sub-frame blend (planted stance Frame 1 when shielder stops to guard/strike)
     const sample =
@@ -309,22 +309,6 @@ export function drawUnitSprite(
       cellSize,
       cellSize,
     )
-    if (sample.frameB !== sample.frameA && sample.blend > 0.04) {
-      ctx.save()
-      ctx.globalAlpha = sample.blend * 0.46
-      ctx.drawImage(
-        sheetAsset.sheet,
-        sample.frameB * sheetAsset.frameWidth,
-        0,
-        sheetAsset.frameWidth,
-        sheetAsset.frameHeight,
-        -cellSize * 0.5,
-        -cellSize,
-        cellSize,
-        cellSize,
-      )
-      ctx.restore()
-    }
 
     if (hitFlash > 0.05) {
       ctx.save()
@@ -1162,25 +1146,27 @@ export function drawEnemySprite(
     const fps =
       enemyId === 'spiky_hog'
         ? isMoving
-          ? 15
-          : 7.5
+          ? 12
+          : 6
         : enemyId === 'dark_turtle' || enemyId === 'boss_iron_shell'
           ? isMoving
-            ? 8.5
+            ? enemyId === 'dark_turtle'
+              ? 7.5
+              : 6.5
             : 0
           : enemyId === 'boss_clockwork_golem'
             ? isMoving
-              ? 9
-              : 6
+              ? 7
+              : 4.5
             : enemyId === 'nightmare_bat' || enemyId === 'boss_star_eater'
-              ? 11
+              ? 8
               : enemyId === 'boss_void_emperor'
-                ? 9.5
+                ? 7.5
                 : enemyId === 'boss_cloud_king'
-                  ? 9
+                  ? 7
                   : isMoving
-                    ? 10
-                    : 6
+                    ? 8
+                    : 5
     const sample =
       isFrozen || fps <= 0
         ? {
@@ -1281,22 +1267,6 @@ export function drawEnemySprite(
       cellSize,
       cellSize,
     )
-    if (!isFrozen && sample.frameB !== sample.frameA && sample.blend > 0.04) {
-      ctx.save()
-      ctx.globalAlpha = sample.blend * 0.46
-      ctx.drawImage(
-        enemySheet.sheet,
-        sample.frameB * enemySheet.frameWidth,
-        0,
-        enemySheet.frameWidth,
-        enemySheet.frameHeight,
-        -cellSize * 0.5,
-        -cellSize,
-        cellSize,
-        cellSize,
-      )
-      ctx.restore()
-    }
 
     if (isFrozen) {
       if (enemySheet.freezeSheet) {

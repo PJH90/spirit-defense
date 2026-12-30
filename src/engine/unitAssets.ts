@@ -15,6 +15,13 @@ export const UNIT_SHEET_PATHS: Partial<Record<UnitId, string>> = {
   time_goddess: '/assets/units/unit_goddess_sheet.png',
 }
 
+export const UNIT_SHEET_FRAMES: Partial<Record<UnitId, number>> = {
+  water_jelly: 8,
+  pebble_shield: 8,
+  lightning_fox: 8,
+  time_goddess: 8,
+}
+
 export const ENEMY_IMAGE_PATHS: Record<EnemyId, string> = {
   ink_slime: '/assets/enemies/enemy_ink_slime.png',
   spiky_hog: '/assets/enemies/enemy_spiky_hog.png',
@@ -37,6 +44,18 @@ export const ENEMY_SHEET_PATHS: Partial<Record<EnemyId, string>> = {
   boss_clockwork_golem: '/assets/enemies/boss_clockwork_golem_sheet.png',
   boss_star_eater: '/assets/enemies/boss_star_eater_sheet.png',
   boss_void_emperor: '/assets/enemies/boss_void_emperor_sheet.png',
+}
+
+export const ENEMY_SHEET_FRAMES: Partial<Record<EnemyId, number>> = {
+  ink_slime: 8,
+  spiky_hog: 8,
+  dark_turtle: 8,
+  nightmare_bat: 4,
+  boss_cloud_king: 4,
+  boss_iron_shell: 4,
+  boss_clockwork_golem: 4,
+  boss_star_eater: 4,
+  boss_void_emperor: 4,
 }
 
 export type BaseAssetId =
@@ -610,7 +629,7 @@ export function preloadAllUnitAssets(): Promise<void> {
       const img = await loadImage(src)
       if (!img) return
       try {
-        const frameCount = Math.max(1, Math.round(img.width / Math.max(1, img.height)))
+        const frameCount = UNIT_SHEET_FRAMES[unitId] ?? 4
         unitSheetCache[unitId] = processNormalizedSpriteSheet(img, frameCount, false)
         notifyListeners()
       } catch {
@@ -666,7 +685,7 @@ export function preloadAllUnitAssets(): Promise<void> {
       const img = await loadImage(src)
       if (!img) return
       try {
-        const frameCount = Math.max(1, Math.round(img.width / Math.max(1, img.height)))
+        const frameCount = ENEMY_SHEET_FRAMES[enemyId] ?? 4
         const ghostColors: [string, string] | undefined =
           enemyId === 'spiky_hog' ? ['#9333ea', '#fb923c'] : undefined
         enemySheetCache[enemyId] = processNormalizedSpriteSheet(img, frameCount, true, ghostColors)
