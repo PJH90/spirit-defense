@@ -93,7 +93,7 @@ export function WorldMapModal({
               >
                 {/* Atmospheric Region Backdrop */}
                 <img
-                  src={region.bgImage}
+                  src={region.bgImage.startsWith('/') ? `${import.meta.env.BASE_URL}${region.bgImage.slice(1)}` : region.bgImage}
                   alt={region.name}
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25"
                 />

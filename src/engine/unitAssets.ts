@@ -568,12 +568,13 @@ function processNormalizedSpriteSheet(
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
+  const resolved = src.startsWith('/') ? `${import.meta.env.BASE_URL}${src.slice(1)}` : src
   return new Promise((resolve) => {
     const img = new Image()
     img.decoding = 'async'
     img.onload = () => resolve(img)
     img.onerror = () => resolve(null)
-    img.src = src
+    img.src = resolved
   })
 }
 

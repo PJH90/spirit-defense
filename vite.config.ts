@@ -20,6 +20,7 @@ function getBuildVersion(): string {
 }
 
 export default defineConfig({
+  base: process.env.GITHUB_PAGES === 'true' ? '/spirit-defense/' : '/',
   plugins: [react(), tailwindcss()],
   define: {
     __APP_VERSION__: JSON.stringify(getBuildVersion()),
