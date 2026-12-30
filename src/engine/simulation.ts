@@ -711,8 +711,7 @@ export class GameSimulation {
       }
     }
 
-    this.spawnFloatingText(WORLD_WIDTH * 0.52, 122, `⚠ 기지 위기 50%! ${bossName} 출격!`, '#fb7185', 1.38)
-    this.spawnFloatingText(WORLD_WIDTH * 0.48, 168, '거대한 충격파! 아군 전선 후퇴!', '#fda4af', 1.18)
+    this.spawnFloatingText(WORLD_WIDTH * 0.5, 132, `⚠ BOSS! ${bossName}`, '#fb7185', 1.42, false, 2.6, -12)
 
     // Spawn Stage Boss + 2 Escorts
     this.spawnEnemy(this.stagePlan.bossId, this.stagePlan.bossHpScale, this.stagePlan.bossAtkScale)
@@ -1704,16 +1703,19 @@ export class GameSimulation {
     color: string,
     scale = 1,
     isCrit = false,
+    durationSec?: number,
+    vy = -42,
   ): void {
+    const life = durationSec ?? (isCrit ? 1.05 : 0.85)
     this.floatingTexts.push({
       x,
       y,
-      vy: -42,
+      vy,
       text,
       color,
       scale,
-      life: isCrit ? 1.05 : 0.85,
-      maxLife: isCrit ? 1.05 : 0.85,
+      life,
+      maxLife: life,
       isCrit,
     })
   }
