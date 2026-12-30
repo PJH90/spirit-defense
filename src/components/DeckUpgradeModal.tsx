@@ -5,6 +5,7 @@ import {
   Crown,
   GripVertical,
   Heart,
+  Info,
   Lock,
   Shield,
   Sparkles,
@@ -37,32 +38,34 @@ export function DeckUpgradeModal({
 }: DeckUpgradeModalProps) {
   const [dragIdx, setDragIdx] = useState<number | null>(null)
   const [overIdx, setOverIdx] = useState<number | null>(null)
+  const [detailUnitId, setDetailUnitId] = useState<UnitId | null>(null)
   const pointerDragRef = useRef<{ active: boolean; fromIdx: number; moved: boolean; startX: number; startY: number } | null>(null)
   const suppressClickRef = useRef(false)
+  const detailUnit = detailUnitId ? UNIT_MAP[detailUnitId] : null
 
   return (
     <div
       id="deck-upgrade-modal"
       className="safe-shell fixed inset-0 z-50 flex items-center justify-center bg-[#0a1120]/88 p-2.5 backdrop-blur-sm sm:p-5"
     >
-      <div className="animate-modal-pop hud-panel flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl p-4 sm:p-6">
+      <div className="animate-modal-pop hud-panel flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl p-3 sm:p-6 [@media(max-height:500px)]:p-2.5">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300/25 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/60 bg-sky-500/20 text-sky-200">
-              <Shield className="h-5 w-5" />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300/25 pb-2 sm:pb-3">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-sky-300/60 bg-sky-500/20 text-sky-200 sm:h-10 sm:w-10">
+              <Shield className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div>
-              <h2 className="font-display text-xl text-amber-100 sm:text-2xl">수호신 덱 편성 &amp; 골드 강화</h2>
-              <p className="text-[11px] text-slate-300 sm:text-xs">
-                최대 5명의 수호신을 장착하고 드래그로 순서를 바꾸세요. 골드로 레벨을 올려 스탯을 강화할 수 있습니다!
+              <h2 className="font-display text-base text-amber-100 sm:text-2xl">수호신 덱 편성 &amp; 골드 강화</h2>
+              <p className="short-hide text-[11px] text-slate-300 sm:text-xs">
+                카드를 터치하면 상세 정보 · 드래그로 덱 순서를 바꿀 수 있습니다!
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-xl border border-amber-300/45 bg-amber-950/50 px-3 py-1.5 text-xs font-extrabold text-amber-200 sm:text-sm">
-              <Coins className="h-4 w-4 text-amber-300" />
+            <div className="flex items-center gap-1.5 rounded-xl border border-amber-300/45 bg-amber-950/50 px-2.5 py-1 text-xs font-extrabold text-amber-200 sm:px-3 sm:py-1.5 sm:text-sm">
+              <Coins className="h-3.5 w-3.5 text-amber-300 sm:h-4 sm:w-4" />
               <span className="tabular-nums">{saveData.gold.toLocaleString()} G</span>
             </div>
 
@@ -70,18 +73,18 @@ export function DeckUpgradeModal({
               id="btn-close-deck"
               type="button"
               onClick={onClose}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-slate-600 bg-slate-800 text-slate-200 transition hover:bg-slate-700"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-600 bg-slate-800 text-slate-200 transition hover:bg-slate-700 sm:h-9 sm:w-9"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4 sm:h-5 sm:w-5" />
             </button>
           </div>
         </div>
 
         {/* Active 5-Slot Deck Bar (Mouse & Touch Drag-and-Drop Reorderable!) */}
-        <div className="mt-3 rounded-2xl border border-sky-400/35 bg-[#121e33] p-2.5 sm:p-3">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-sky-200">
+        <div className="mt-2 rounded-2xl border border-sky-400/35 bg-[#121e33] p-2 sm:mt-3 sm:p-3 [@media(max-height:500px)]:mt-1.5 [@media(max-height:500px)]:p-1.5">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-sky-200 sm:mb-2 sm:text-xs">
             <span>
-              출격 덱 슬롯 ({saveData.equippedDeck.length} / 5 장착 · 드래그로 순서 변경, 클릭하여 해제)
+              출격 덱 ({saveData.equippedDeck.length}/5 · 드래그 순서변경)
             </span>
             <button
               type="button"
@@ -224,21 +227,13 @@ export function DeckUpgradeModal({
           </div>
         </div>
 
-        {/* All Guardians Grid (Unlocked + Silhouette Locked Preview) */}
-        <div className="game-scroll mt-3 grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+        {/* All Guardians Grid (Compact Portrait + Name + Actions, tap for full details) */}
+        <div className="game-scroll mt-2 grid min-h-0 flex-1 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:mt-3 sm:grid-cols-3 sm:gap-2.5 lg:grid-cols-5">
           {UNITS.map((unit) => {
             const unlocked = saveData.unlockedUnits.includes(unit.id)
             const equipped = saveData.equippedDeck.includes(unit.id)
             const deckFull = saveData.equippedDeck.length >= 5
             const level = saveData.unitLevels[unit.id] ?? 1
-            const mult = getUnitLevelMultiplier(level)
-            const nextMult = getUnitLevelMultiplier(Math.min(10, level + 1))
-
-            const curHp = Math.round(unit.hp * mult)
-            const curAtk = Math.round(unit.atk * mult)
-            const nextHp = Math.round(unit.hp * nextMult)
-            const nextAtk = Math.round(unit.atk * nextMult)
-
             const upgCost = getUnitUpgradeCost(unit.id, level)
             const canUpgrade = unlocked && upgCost !== null && saveData.gold >= upgCost
             const style = RARITY_STYLES[unit.rarity]
@@ -252,11 +247,11 @@ export function DeckUpgradeModal({
                     ? {
                         background: unit.rarity === 'normal' ? undefined : style.frameGradient,
                         borderColor: equipped ? style.borderColor : 'rgba(148,163,184,0.4)',
-                        boxShadow: equipped && unit.rarity !== 'normal' ? `0 0 20px ${style.glowColor}` : 'none',
+                        boxShadow: equipped && unit.rarity !== 'normal' ? `0 0 16px ${style.glowColor}` : 'none',
                       }
                     : undefined
                 }
-                className={`flex flex-col justify-between rounded-2xl border-2 p-3 transition ${
+                className={`flex flex-col justify-between rounded-2xl border-2 p-2 transition sm:p-2.5 ${
                   unlocked
                     ? unit.rarity === 'normal'
                       ? 'bg-[#121c30]/75'
@@ -264,95 +259,61 @@ export function DeckUpgradeModal({
                     : 'border-slate-700/60 bg-slate-900/80'
                 }`}
               >
-                <div>
-                  {/* Top Badges */}
-                  <div className="flex items-center justify-between gap-1">
+                {/* Clickable Portrait + Name Header -> Opens Detail Modal */}
+                <button
+                  type="button"
+                  onClick={() => setDetailUnitId(unit.id)}
+                  className="flex w-full cursor-pointer flex-col items-center text-center transition hover:brightness-110 active:scale-95"
+                >
+                  <div className="flex w-full items-center justify-between gap-1">
                     <span
-                      className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[10px] font-black ${style.badgeClass}`}
+                      className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-[9px] font-black ${style.badgeClass}`}
                     >
-                      {unit.rarity === 'legendary' && <Crown className="h-3 w-3" />}
+                      {unit.rarity === 'legendary' && <Crown className="h-2.5 w-2.5" />}
                       {unit.rarityLabel}
                     </span>
 
                     {unlocked ? (
-                      <span className="rounded-lg bg-amber-500/20 px-2 py-0.5 text-[11px] font-extrabold text-amber-200">
-                        Lv.{level} / 10
+                      <span className="rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200">
+                        Lv.{level}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-400">
-                        <Lock className="h-3 w-3" /> 미해금
+                      <span className="inline-flex items-center gap-0.5 rounded-md bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">
+                        <Lock className="h-2.5 w-2.5" /> 미해금
                       </span>
                     )}
                   </div>
 
-                  {/* Portrait + Name */}
-                  <div className="mt-2.5 flex items-center gap-3">
-                    <div
-                      className={`relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-[#0f192d] ${
-                        !unlocked ? 'brightness-0' : ''
-                      }`}
-                    >
-                      <UnitPortrait unitId={unit.id} size={56} animated={unlocked} />
-                      {!unlocked && (
-                        <Lock className="absolute h-5 w-5 text-amber-200 drop-shadow invert" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-display truncate text-base text-white">
-                        {unlocked ? unit.name : `${unit.name} (???)`}
-                      </h3>
-                      <p className="text-[11px] font-semibold text-sky-200/85">
-                        {unlocked ? unit.roleTag : unit.unlockCondition.description}
-                      </p>
-                      <div className="mt-1 text-[10px] text-slate-300">
-                        소환 마나: <strong className="text-sky-200">{unit.cost}</strong>
-                        {unit.maxActive !== null && (
-                          <span className="ml-2 text-amber-200/90">· 최대 {unit.maxActive}기</span>
-                        )}
-                      </div>
-                    </div>
+                  <div
+                    className={`relative mt-1.5 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-[#0f192d] sm:h-16 sm:w-16 ${
+                      !unlocked ? 'brightness-0' : ''
+                    }`}
+                  >
+                    <UnitPortrait unitId={unit.id} size={50} animated={unlocked} />
+                    {!unlocked && <Lock className="absolute h-4 w-4 text-amber-200 drop-shadow invert" />}
                   </div>
 
-                  {/* Stats or Unlock Condition Box */}
-                  {unlocked ? (
-                    <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-xl bg-black/30 p-2 text-[11px]">
-                      <div className="flex items-center gap-1 text-emerald-200">
-                        <Heart className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                        <span className="tabular-nums font-bold">{curHp.toLocaleString()}</span>
-                        {upgCost !== null && (
-                          <span className="text-[10px] text-emerald-400">
-                            (+{nextHp - curHp})
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1 text-amber-200">
-                        <Swords className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                        <span className="tabular-nums font-bold">{curAtk.toLocaleString()}</span>
-                        {upgCost !== null && (
-                          <span className="text-[10px] text-amber-400">
-                            (+{nextAtk - curAtk})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-950/30 px-2.5 py-2.5 text-center text-xs font-bold text-amber-200">
-                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                      <span>{unit.unlockCondition.description}</span>
-                    </div>
-                  )}
-                </div>
+                  <div className="mt-1.5 flex w-full items-center justify-center gap-1">
+                    <h3 className="font-display truncate text-xs text-white sm:text-sm">
+                      {unlocked ? unit.name : `${unit.name} (???)`}
+                    </h3>
+                    <Info className="h-3 w-3 shrink-0 text-sky-300/80" />
+                  </div>
+
+                  <p className="mt-0.5 truncate text-[10px] text-slate-300">
+                    {unlocked ? `마나 ${unit.cost}` : unit.unlockCondition.description}
+                  </p>
+                </button>
 
                 {/* Action Buttons */}
                 {unlocked && (
-                  <div className="mt-3 flex gap-1.5">
+                  <div className="mt-2 flex gap-1">
                     <button
                       id={`btn-equip-${unit.id}`}
                       type="button"
                       disabled={(equipped && saveData.equippedDeck.length <= 1) || (!equipped && deckFull)}
                       onClick={() => onToggleEquip(unit.id)}
-                      className={`flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition active:scale-95 ${
+                      className={`flex min-h-[30px] flex-1 cursor-pointer items-center justify-center gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition active:scale-95 sm:min-h-[34px] sm:text-xs ${
                         equipped
                           ? 'border-emerald-300/70 bg-emerald-600/30 text-emerald-100 hover:bg-rose-600/35 hover:border-rose-300/70 hover:text-rose-100'
                           : deckFull
@@ -362,11 +323,11 @@ export function DeckUpgradeModal({
                     >
                       {equipped ? (
                         <>
-                          <Check className="h-3.5 w-3.5" />
+                          <Check className="h-3 w-3" />
                           <span>장착중</span>
                         </>
                       ) : (
-                        <span>{deckFull ? '덱 가득 참' : '덱에 장착'}</span>
+                        <span>{deckFull ? '가득 참' : '장착'}</span>
                       )}
                     </button>
 
@@ -375,7 +336,7 @@ export function DeckUpgradeModal({
                       type="button"
                       disabled={!canUpgrade}
                       onClick={() => onUpgradeUnit(unit.id)}
-                      className={`flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+                      className={`flex min-h-[30px] flex-1 items-center justify-center gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-extrabold transition active:scale-95 sm:min-h-[34px] sm:text-xs ${
                         upgCost === null
                           ? 'border-amber-300/40 bg-amber-500/15 text-amber-200'
                           : canUpgrade
@@ -383,8 +344,8 @@ export function DeckUpgradeModal({
                             : 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-400'
                       }`}
                     >
-                      <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span>{upgCost === null ? 'MAX' : `강화 ${upgCost.toLocaleString()}G`}</span>
+                      <ArrowUpCircle className="h-3 w-3 shrink-0" />
+                      <span>{upgCost === null ? 'MAX' : `${upgCost.toLocaleString()}G`}</span>
                     </button>
                   </div>
                 )}
@@ -393,6 +354,139 @@ export function DeckUpgradeModal({
           })}
         </div>
       </div>
+
+      {/* Tap-for-Detail Guardian Modal */}
+      {detailUnit && (() => {
+        const unlocked = saveData.unlockedUnits.includes(detailUnit.id)
+        const equipped = saveData.equippedDeck.includes(detailUnit.id)
+        const deckFull = saveData.equippedDeck.length >= 5
+        const level = saveData.unitLevels[detailUnit.id] ?? 1
+        const mult = getUnitLevelMultiplier(level)
+        const nextMult = getUnitLevelMultiplier(Math.min(10, level + 1))
+        const curHp = Math.round(detailUnit.hp * mult)
+        const curAtk = Math.round(detailUnit.atk * mult)
+        const nextHp = Math.round(detailUnit.hp * nextMult)
+        const nextAtk = Math.round(detailUnit.atk * nextMult)
+        const upgCost = getUnitUpgradeCost(detailUnit.id, level)
+        const canUpgrade = unlocked && upgCost !== null && saveData.gold >= upgCost
+        const style = RARITY_STYLES[detailUnit.rarity]
+
+        return (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-3 backdrop-blur-xs"
+            onClick={() => setDetailUnitId(null)}
+          >
+            <div
+              className="animate-modal-pop hud-panel flex max-h-[90dvh] w-full max-w-md flex-col overflow-y-auto rounded-3xl border-2 p-4 game-scroll sm:p-5 [@media(max-height:500px)]:max-w-xl"
+              style={{ borderColor: unlocked ? style.borderColor : 'rgba(100,116,139,0.7)' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className={`relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-[#0f192d] sm:h-20 sm:w-20 ${
+                    !unlocked ? 'brightness-0' : ''
+                  }`}
+                >
+                  <UnitPortrait unitId={detailUnit.id} size={64} animated={unlocked} />
+                  {!unlocked && <Lock className="absolute h-5 w-5 text-amber-200 invert" />}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`rounded border px-1.5 py-0.5 text-[10px] font-black ${style.badgeClass}`}>
+                        {detailUnit.rarityLabel}
+                      </span>
+                      <h3 className="font-display text-lg text-white">
+                        {unlocked ? detailUnit.name : `${detailUnit.name} (???)`}
+                      </h3>
+                      {unlocked && (
+                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-200">
+                          Lv.{level}/10
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDetailUnitId(null)}
+                      className="rounded-lg border border-slate-600 bg-slate-800 p-1 text-slate-300 hover:text-white"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <p className="mt-0.5 text-xs font-semibold text-sky-200/85">
+                    {unlocked ? `${detailUnit.roleTag} · 소환 마나 ${detailUnit.cost}` : detailUnit.unlockCondition.description}
+                    {detailUnit.maxActive !== null && ` · 전장 최대 ${detailUnit.maxActive}기`}
+                  </p>
+                </div>
+              </div>
+
+              {unlocked ? (
+                <>
+                  <div className="mt-3 rounded-xl border border-white/10 bg-black/30 p-3 text-xs">
+                    <div className="font-bold text-amber-200">특수기: {detailUnit.specialName}</div>
+                    <p className="mt-1 leading-relaxed text-slate-200">{detailUnit.specialDesc}</p>
+                  </div>
+
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl bg-black/30 p-2.5 text-xs">
+                    <div className="flex items-center gap-1.5 text-emerald-200">
+                      <Heart className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <span className="tabular-nums font-bold">체력 {curHp.toLocaleString()}</span>
+                      {upgCost !== null && (
+                        <span className="text-[11px] text-emerald-400">(+{nextHp - curHp})</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-amber-200">
+                      <Swords className="h-4 w-4 shrink-0 text-amber-400" />
+                      <span className="tabular-nums font-bold">공격 {curAtk.toLocaleString()}</span>
+                      {upgCost !== null && (
+                        <span className="text-[11px] text-amber-400">(+{nextAtk - curAtk})</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={(equipped && saveData.equippedDeck.length <= 1) || (!equipped && deckFull)}
+                      onClick={() => onToggleEquip(detailUnit.id)}
+                      className={`flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+                        equipped
+                          ? 'border-emerald-300/70 bg-emerald-600/30 text-emerald-100'
+                          : deckFull
+                            ? 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-500'
+                            : 'border-sky-300/65 bg-sky-600/35 text-sky-100'
+                      }`}
+                    >
+                      {equipped ? '장착중 (클릭 해제)' : deckFull ? '덱 가득 참' : '덱에 장착'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canUpgrade}
+                      onClick={() => onUpgradeUnit(detailUnit.id)}
+                      className={`flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+                        upgCost === null
+                          ? 'border-amber-300/40 bg-amber-500/15 text-amber-200'
+                          : canUpgrade
+                            ? 'cursor-pointer border-amber-300 bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow'
+                            : 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      <ArrowUpCircle className="h-4 w-4 shrink-0" />
+                      <span>{upgCost === null ? 'MAX' : `강화 ${upgCost.toLocaleString()}G`}</span>
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-950/30 p-3 text-xs font-bold text-amber-200">
+                  <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span>{detailUnit.unlockCondition.description}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }
