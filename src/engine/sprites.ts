@@ -1,7 +1,37 @@
 import type { EnemyId, UnitId } from '../types/game'
-import { getEnemyAsset, getEnemySpriteSheet, getUnitAsset, getUnitSpriteSheet, getWhaleLayers } from './unitAssets'
+import { getEnemyAsset, getEnemySpriteSheet, getUnitAsset, getUnitSpriteSheet, getVfxAsset, getWhaleLayers } from './unitAssets'
 
 const PING_PONG_4 = [0, 1, 2, 3, 2, 1]
+
+function drawSoftFlare(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  alpha: number,
+  rotation = 0,
+): void {
+  if (alpha <= 0.02 || size <= 1) return
+  const flare = getVfxAsset('fx_starlight_flare')
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.globalAlpha = Math.min(1, alpha)
+  ctx.translate(x, y)
+  if (rotation !== 0) ctx.rotate(rotation)
+  if (flare) {
+    ctx.drawImage(flare, -size * 0.5, -size * 0.5, size, size)
+  } else {
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.5)
+    g.addColorStop(0, 'rgba(255, 251, 235, 0.95)')
+    g.addColorStop(0.45, 'rgba(125, 211, 252, 0.4)')
+    g.addColorStop(1, 'rgba(125, 211, 252, 0)')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
 
 function getSmoothPingPongFrame(
   time: number,
@@ -236,55 +266,20 @@ export function drawUnitSprite(
       ctx.fill()
     }
 
-    // [LEGEND] 크로노아: 회전하는 황금 로마숫자 시계 마법진 & 시침·분침
+    // [LEGEND] 크로노아: 고퀄리티 황금 시계 마법진 텍스처 회전 (lighter 가산 발광)
     if (unitId === 'time_goddess') {
-      const haloCy = -cellSize * 0.56
-      const haloR = cellSize * 0.46
-      ctx.save()
-      ctx.translate(0, haloCy)
-
-      // Outer counter-rotating starlight ring
-      ctx.save()
-      ctx.rotate(-time * 0.85)
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.52)'
-      ctx.lineWidth = 2.2
-      ctx.setLineDash([10, 8])
-      ctx.beginPath()
-      ctx.arc(0, 0, haloR, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.restore()
-
-      // Inner rotating clockwork ring with 12 ticks
-      ctx.save()
-      ctx.rotate(time * 0.55)
-      ctx.strokeStyle = 'rgba(52, 211, 153, 0.48)'
-      ctx.lineWidth = 1.8
-      ctx.beginPath()
-      ctx.arc(0, 0, haloR * 0.78, 0, Math.PI * 2)
-      ctx.stroke()
-      for (let i = 0; i < 12; i++) {
-        const a = (i * Math.PI * 2) / 12
-        ctx.beginPath()
-        ctx.moveTo(Math.cos(a) * haloR * 0.72, Math.sin(a) * haloR * 0.72)
-        ctx.lineTo(Math.cos(a) * haloR * 0.84, Math.sin(a) * haloR * 0.84)
-        ctx.stroke()
+      const chronoTex = getVfxAsset('fx_chrono_circle')
+      if (chronoTex) {
+        const haloCy = -cellSize * 0.56
+        const haloSize = cellSize * 0.98
+        ctx.save()
+        ctx.translate(0, haloCy)
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = 0.72 + Math.sin(time * 2.5) * 0.1
+        ctx.rotate(time * 0.42)
+        ctx.drawImage(chronoTex, -haloSize * 0.5, -haloSize * 0.5, haloSize, haloSize)
+        ctx.restore()
       }
-      ctx.restore()
-
-      // Sweeping clock hands
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)'
-      ctx.lineCap = 'round'
-      ctx.lineWidth = 2.4
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(Math.cos(time * 0.9) * haloR * 0.46, Math.sin(time * 0.9) * haloR * 0.46)
-      ctx.stroke()
-      ctx.lineWidth = 1.7
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(Math.cos(time * 3.6) * haloR * 0.66, Math.sin(time * 3.6) * haloR * 0.66)
-      ctx.stroke()
-      ctx.restore()
     }
 
     // [USR] 루나 웨일: 꼬리 뒤로 흐르는 성운 별가루 입자
@@ -348,27 +343,14 @@ export function drawUnitSprite(
       ctx.restore()
     }
 
-    // Foreground orbiting starlight details for USR & LEGEND
-    if (unitId === 'galaxy_whale') {
-      // Orbiting crescent & star beads around whale & Luna rider
-      for (let i = 0; i < 3; i++) {
-        const a = time * 2.1 + (i * Math.PI * 2) / 3
+    // Foreground orbiting soft starlight lens flares for LEGEND Chronoa
+    if (unitId === 'time_goddess') {
+      for (let i = 0; i < 4; i++) {
+        const a = time * 2.1 + (i * Math.PI * 2) / 4
         const ox = Math.cos(a) * cellSize * 0.42
-        const oy = -cellSize * 0.58 + Math.sin(a) * cellSize * 0.14
-        ctx.fillStyle = i === 0 ? '#fde047' : '#7dd3fc'
-        drawStarShape(ctx, ox, oy, 4, i === 0 ? 6.5 : 4.8, 2.2, a)
-        ctx.fill()
-      }
-    } else if (unitId === 'time_goddess') {
-      // 5 Orbiting prismatic star shards + rising golden sparkles
-      const prismColors = ['#f472b6', '#fde047', '#38bdf8', '#a78bfa', '#34d399']
-      for (let i = 0; i < 5; i++) {
-        const a = time * 2.5 + (i * Math.PI * 2) / 5
-        const ox = Math.cos(a) * cellSize * 0.45
-        const oy = -cellSize * 0.46 + Math.sin(a) * cellSize * 0.16
-        ctx.fillStyle = prismColors[i]
-        drawStarShape(ctx, ox, oy, 4, 6.2, 2.4, a)
-        ctx.fill()
+        const oy = -cellSize * 0.48 + Math.sin(a) * cellSize * 0.14
+        const fSize = 18 + Math.sin(time * 4 + i * 1.5) * 4
+        drawSoftFlare(ctx, ox, oy, fSize, 0.65, a * 0.5)
       }
     }
 
@@ -499,15 +481,13 @@ export function drawUnitSprite(
       ctx.save()
       ctx.scale(1 + swimStretch, 1 - swimStretch)
 
-      // Trailing nebula stardust behind tail
-      for (let i = 0; i < 6; i++) {
-        const phase = (time * 0.95 + i * 0.17) % 1
-        const sx = -bW * 0.2 - phase * bW * 0.45
-        const sy = -drawH * 0.44 + Math.sin(time * 4.5 + i * 1.7) * 10
-        const sa = Math.sin(phase * Math.PI) * 0.85
-        ctx.fillStyle = i % 2 === 0 ? `rgba(125, 211, 252, ${sa})` : `rgba(253, 224, 71, ${sa})`
-        drawStarShape(ctx, sx, sy, 4, 4.5 - phase * 2, 1.8, time * 2.4 + i)
-        ctx.fill()
+      // Trailing soft starlight motes behind tail (lighter blending)
+      for (let i = 0; i < 5; i++) {
+        const phase = (time * 0.85 + i * 0.2) % 1
+        const sx = -bW * 0.22 - phase * bW * 0.42
+        const sy = -drawH * 0.44 + Math.sin(time * 4.2 + i * 1.7) * 9
+        const sa = Math.sin(phase * Math.PI) * 0.65
+        drawSoftFlare(ctx, sx, sy, 16 - phase * 6, sa, time + i)
       }
 
       ctx.imageSmoothingEnabled = true
@@ -528,16 +508,16 @@ export function drawUnitSprite(
       ctx.save()
       ctx.translate(haloX, haloY)
 
-      // 60fps rotating golden rune ring around the astrolabe
+      // Soft golden astral glow behind the astrolabe
       ctx.save()
-      ctx.scale(1, 0.38)
-      ctx.rotate(time * 1.7)
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.62)'
-      ctx.lineWidth = 2.2
-      ctx.setLineDash([12, 8])
+      ctx.globalCompositeOperation = 'lighter'
+      const hGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, drawH * 0.34)
+      hGlow.addColorStop(0, 'rgba(253, 224, 71, 0.36)')
+      hGlow.addColorStop(1, 'rgba(253, 224, 71, 0)')
+      ctx.fillStyle = hGlow
       ctx.beginPath()
-      ctx.arc(0, 0, drawH * 0.38, 0, Math.PI * 2)
-      ctx.stroke()
+      ctx.arc(0, 0, drawH * 0.34, 0, Math.PI * 2)
+      ctx.fill()
       ctx.restore()
 
       // 3D precession wobble on the golden astrolabe sprite itself
@@ -551,14 +531,12 @@ export function drawUnitSprite(
         ctx.drawImage(whaleHalo.sprite, -haloSize * 0.5, -haloSize * 0.5, haloSize, haloSize)
       }
 
-      // Orbiting starlight beads around the astrolabe
+      // Soft lens-flare glints orbiting the astrolabe
       for (let i = 0; i < 3; i++) {
-        const a = time * 2.8 + (i * Math.PI * 2) / 3
-        const ox = Math.cos(a) * drawH * 0.34
-        const oy = Math.sin(a) * drawH * 0.13
-        ctx.fillStyle = i === 0 ? '#fde047' : '#7dd3fc'
-        drawStarShape(ctx, ox, oy, 4, i === 0 ? 5.8 : 4.2, 2.0, a * 1.5)
-        ctx.fill()
+        const a = time * 2.4 + (i * Math.PI * 2) / 3
+        const ox = Math.cos(a) * drawH * 0.32
+        const oy = Math.sin(a) * drawH * 0.12
+        drawSoftFlare(ctx, ox, oy, i === 0 ? 18 : 13, 0.72, a * 0.5)
       }
       ctx.restore()
 

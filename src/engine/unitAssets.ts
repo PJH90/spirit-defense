@@ -58,6 +58,14 @@ export const BASE_IMAGE_PATHS: Record<BaseAssetId, string> = {
 
 export type BgThemeId = 'meadow_day' | 'sunset_fortress' | 'twilight_shadow' | 'aurora_void'
 
+export type VfxAssetId = 'fx_chrono_circle' | 'fx_void_vortex' | 'fx_starlight_flare'
+
+export const VFX_IMAGE_PATHS: Record<VfxAssetId, string> = {
+  fx_chrono_circle: '/assets/vfx/fx_chrono_circle.png',
+  fx_void_vortex: '/assets/vfx/fx_void_vortex.png',
+  fx_starlight_flare: '/assets/vfx/fx_starlight_flare.png',
+}
+
 export const BG_IMAGE_PATHS: Record<BgThemeId, string> = {
   meadow_day: '/assets/backgrounds/bg_meadow_day.png',
   sunset_fortress: '/assets/backgrounds/bg_sunset_fortress.png',
@@ -106,6 +114,7 @@ const enemyCache: Partial<Record<EnemyId, ProcessedSpriteAsset>> = {}
 const enemySheetCache: Partial<Record<EnemyId, ProcessedSpriteSheetAsset>> = {}
 const baseCache: Partial<Record<BaseAssetId, ProcessedSpriteAsset>> = {}
 const bgCache: Partial<Record<BgThemeId, ProcessedBackgroundAsset>> = {}
+const vfxCache: Partial<Record<VfxAssetId, HTMLImageElement>> = {}
 let whaleBodyCache: ProcessedSpriteAsset | null = null
 let whaleHaloCache: ProcessedSpriteAsset | null = null
 
@@ -127,6 +136,10 @@ export function getUnitAsset(unitId: UnitId): ProcessedUnitAsset | null {
 
 export function getWhaleLayers(): { body: ProcessedSpriteAsset | null; halo: ProcessedSpriteAsset | null } {
   return { body: whaleBodyCache, halo: whaleHaloCache }
+}
+
+export function getVfxAsset(id: VfxAssetId): HTMLImageElement | null {
+  return vfxCache[id] ?? null
 }
 
 export function getUnitSpriteSheet(unitId: UnitId): ProcessedSpriteSheetAsset | null {
@@ -692,6 +705,15 @@ export function preloadAllUnitAssets(): Promise<void> {
     },
   )
 
+  const vfxJobs = (Object.entries(VFX_IMAGE_PATHS) as Array<[VfxAssetId, string]>).map(
+    async ([vfxId, src]) => {
+      const img = await loadImage(src)
+      if (!img) return
+      vfxCache[vfxId] = img
+      notifyListeners()
+    },
+  )
+
   preloadPromise = Promise.all([
     ...unitJobs,
     ...unitSheetJobs,
@@ -700,6 +722,7 @@ export function preloadAllUnitAssets(): Promise<void> {
     ...enemySheetJobs,
     ...baseJobs,
     ...bgJobs,
+    ...vfxJobs,
   ]).then(() => {})
   return preloadPromise
 }

@@ -1,7 +1,7 @@
 import type { GameSimulation } from './simulation'
 import { GROUND_Y, RIFT_X, SANCTUARY_X, WORLD_HEIGHT, WORLD_WIDTH } from './simulation'
 import { drawEnemySprite, drawStarShape, drawUnitSprite, ENEMY_DISPLAY_HEIGHT } from './sprites'
-import { getBackgroundAsset, getBaseAsset, type BaseAssetId } from './unitAssets'
+import { getBackgroundAsset, getBaseAsset, getVfxAsset, type BaseAssetId } from './unitAssets'
 
 interface SkyTheme {
   top: string
@@ -263,64 +263,39 @@ export function renderBattlefield(
     sim.baseCrisisTriggered,
   )
 
-  // 9. Ground Magic Circles (USR & Legendary Summon Effects)
+  // 9. Ground Magic Circles (USR & Legendary Summon Effects - shared anime VFX texture)
+  const chronoCircleTex = getVfxAsset('fx_chrono_circle')
+  const flareTex = getVfxAsset('fx_starlight_flare')
   for (const mc of sim.magicCircles) {
     const p = mc.life / mc.maxLife
+    const expand = 1 + (1 - p) * 0.35
+    const texSize = mc.radius * 2.25 * expand
+
     ctx.save()
     ctx.translate(mc.x, mc.y)
     ctx.scale(1, 0.34)
-    ctx.globalAlpha = Math.min(1, p * 1.35)
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = Math.min(0.92, p * 1.2)
+    ctx.rotate(t * (mc.isLegendary ? 1.4 : 0.95))
 
-    const expand = 1 + (1 - p) * 0.38
-    ctx.rotate(t * (mc.isLegendary ? 2.4 : 1.6))
-
-    ctx.strokeStyle = mc.color
-    ctx.lineWidth = mc.isLegendary ? 6 : 4.5
-    ctx.beginPath()
-    ctx.arc(0, 0, mc.radius * expand, 0, Math.PI * 2)
-    ctx.stroke()
-
-    ctx.strokeStyle = mc.secondaryColor
-    ctx.lineWidth = 3
-    ctx.beginPath()
-    ctx.arc(0, 0, mc.radius * expand * 0.76, 0, Math.PI * 2)
-    ctx.stroke()
-
-    // Inscribed Star Polygon inside Magic Circle
-    drawStarShape(ctx, 0, 0, mc.isLegendary ? 8 : 6, mc.radius * expand * 0.94, mc.radius * expand * 0.48)
-    ctx.stroke()
-
-    if (mc.hasClockHands) {
-      // 12 Roman-numeral dial ticks + crossing hour/minute hands
-      for (let k = 0; k < 12; k++) {
-        const a = (k * Math.PI) / 6
-        ctx.strokeStyle = '#fef08a'
-        ctx.lineWidth = 2.4
-        ctx.beginPath()
-        ctx.moveTo(Math.cos(a) * mc.radius * expand * 0.82, Math.sin(a) * mc.radius * expand * 0.82)
-        ctx.lineTo(Math.cos(a) * mc.radius * expand * 0.98, Math.sin(a) * mc.radius * expand * 0.98)
-        ctx.stroke()
-      }
-      const prog = 1 - p
-      const hourAngle = -Math.PI * 0.5 + prog * Math.PI * 0.9
-      const minAngle = Math.PI * 0.5 - prog * Math.PI * 1.4
-      ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = 4
+    if (chronoCircleTex) {
+      ctx.drawImage(chronoCircleTex, -texSize * 0.5, -texSize * 0.5, texSize, texSize)
+    } else {
+      ctx.strokeStyle = mc.color
+      ctx.lineWidth = mc.isLegendary ? 5 : 3.5
       ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(Math.cos(hourAngle) * mc.radius * 0.55, Math.sin(hourAngle) * mc.radius * 0.55)
-      ctx.moveTo(0, 0)
-      ctx.lineTo(Math.cos(minAngle) * mc.radius * 0.78, Math.sin(minAngle) * mc.radius * 0.78)
+      ctx.arc(0, 0, mc.radius * expand, 0, Math.PI * 2)
       ctx.stroke()
     }
     ctx.restore()
 
-    // Vertical Golden Pillar of Light on summon!
+    // Soft Vertical Pillar of Light on summon!
     ctx.save()
-    ctx.globalAlpha = p * (mc.isLegendary ? 0.55 : 0.38)
-    const pillarGrad = ctx.createLinearGradient(mc.x - mc.radius * 0.7, 0, mc.x + mc.radius * 0.7, 0)
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = p * (mc.isLegendary ? 0.48 : 0.32)
+    const pillarGrad = ctx.createLinearGradient(mc.x - mc.radius * 0.75, 0, mc.x + mc.radius * 0.75, 0)
     pillarGrad.addColorStop(0, 'rgba(253, 224, 71, 0)')
-    pillarGrad.addColorStop(0.5, mc.isLegendary ? '#fffbeb' : '#bae6fd')
+    pillarGrad.addColorStop(0.5, mc.isLegendary ? 'rgba(255, 251, 235, 0.9)' : 'rgba(186, 230, 253, 0.85)')
     pillarGrad.addColorStop(1, 'rgba(253, 224, 71, 0)')
     ctx.fillStyle = pillarGrad
     ctx.fillRect(mc.x - mc.radius * 0.75, 0, mc.radius * 1.5, mc.y)
@@ -718,41 +693,77 @@ export function renderBattlefield(
     ctx.restore()
   }
 
-  // 13. Screen-Splitting Rainbow Starlight Laser Barrage (LEGENDARY Time Goddess!)
+  // 13. Screen-Splitting Rainbow Starlight Laser Barrage (LEGENDARY Chronoa!)
   for (const rl of sim.rainbowLasers) {
     const p = rl.life / rl.maxLife
     const beamH = rl.width * Math.sin(Math.min(1, p * 1.45) * Math.PI * 0.5)
+    const beamLen = rl.endX - rl.startX
+
     ctx.save()
-    ctx.globalAlpha = Math.min(1, p * 1.4)
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = Math.min(1, p * 1.35)
 
-    // Wide Rainbow Prismatic Outer Beam
-    const rainbow = ctx.createLinearGradient(0, rl.y - beamH, 0, rl.y + beamH)
+    // Wide Soft Prismatic Outer Halo
+    const rainbow = ctx.createLinearGradient(0, rl.y - beamH * 1.15, 0, rl.y + beamH * 1.15)
     rainbow.addColorStop(0, 'rgba(244, 114, 182, 0)')
-    rainbow.addColorStop(0.16, 'rgba(244, 114, 182, 0.92)')
-    rainbow.addColorStop(0.34, 'rgba(253, 224, 71, 0.95)')
-    rainbow.addColorStop(0.5, 'rgba(255, 255, 255, 1)')
-    rainbow.addColorStop(0.66, 'rgba(56, 189, 248, 0.95)')
-    rainbow.addColorStop(0.84, 'rgba(192, 132, 252, 0.92)')
+    rainbow.addColorStop(0.22, 'rgba(244, 114, 182, 0.52)')
+    rainbow.addColorStop(0.4, 'rgba(253, 224, 71, 0.68)')
+    rainbow.addColorStop(0.5, 'rgba(255, 255, 255, 0.92)')
+    rainbow.addColorStop(0.6, 'rgba(56, 189, 248, 0.68)')
+    rainbow.addColorStop(0.78, 'rgba(192, 132, 252, 0.52)')
     rainbow.addColorStop(1, 'rgba(192, 132, 252, 0)')
-
     ctx.fillStyle = rainbow
-    ctx.fillRect(rl.startX, rl.y - beamH, rl.endX - rl.startX, beamH * 2)
+    ctx.fillRect(rl.startX, rl.y - beamH * 1.15, beamLen, beamH * 2.3)
 
-    // Blinding Starlight Core
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(rl.startX, rl.y - beamH * 0.24, rl.endX - rl.startX, beamH * 0.48)
+    // Soft Glowing Starlight Core
+    const coreGrad = ctx.createLinearGradient(0, rl.y - beamH * 0.34, 0, rl.y + beamH * 0.34)
+    coreGrad.addColorStop(0, 'rgba(255, 251, 235, 0)')
+    coreGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.98)')
+    coreGrad.addColorStop(1, 'rgba(255, 251, 235, 0)')
+    ctx.fillStyle = coreGrad
+    ctx.fillRect(rl.startX, rl.y - beamH * 0.34, beamLen, beamH * 0.68)
 
-    // Origin Starburst Flare
-    ctx.fillStyle = '#fffbeb'
-    drawStarShape(ctx, rl.startX, rl.y, 8, beamH * 1.35, beamH * 0.42, t * 8)
-    ctx.fill()
+    // Dual Oscillating Starlight Energy Ribbons along the beam
+    for (let r = 0; r < 2; r++) {
+      ctx.strokeStyle = r === 0 ? 'rgba(253, 224, 71, 0.65)' : 'rgba(125, 211, 252, 0.65)'
+      ctx.lineWidth = 3.2
+      ctx.beginPath()
+      const step = 36
+      for (let x = rl.startX; x <= rl.endX; x += step) {
+        const wave = Math.sin((x - rl.startX) * 0.022 - t * 22 + r * Math.PI) * (beamH * 0.36)
+        if (x === rl.startX) ctx.moveTo(x, rl.y + wave)
+        else ctx.lineTo(x, rl.y + wave)
+      }
+      ctx.stroke()
+    }
 
-    // Sparkle chevrons rushing along laser
-    for (let k = 0; k < 8; k++) {
-      const lx = rl.startX + ((t * 950 + k * 140) % (rl.endX - rl.startX))
-      ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#ffffff'
-      drawStarShape(ctx, lx, rl.y + Math.sin(k * 2.1) * beamH * 0.45, 4, 11, 4, t * 6)
-      ctx.fill()
+    // Muzzle Chrono Magic Circle (vertical perspective) + Starlight Flare
+    if (chronoCircleTex) {
+      const mSize = beamH * 2.2
+      ctx.save()
+      ctx.translate(rl.startX + 8, rl.y)
+      ctx.scale(0.36, 1)
+      ctx.rotate(t * 3.2)
+      ctx.globalAlpha = Math.min(0.9, p * 1.4)
+      ctx.drawImage(chronoCircleTex, -mSize * 0.5, -mSize * 0.5, mSize, mSize)
+      ctx.restore()
+    }
+
+    if (flareTex) {
+      const fSize = beamH * 2.4
+      ctx.save()
+      ctx.translate(rl.startX + 6, rl.y)
+      ctx.rotate(t * 1.5)
+      ctx.drawImage(flareTex, -fSize * 0.5, -fSize * 0.5, fSize, fSize)
+      ctx.restore()
+
+      // Streaming soft starlight lens flares rushing down the beam
+      for (let k = 0; k < 7; k++) {
+        const lx = rl.startX + ((t * 920 + k * 155) % Math.max(80, beamLen))
+        const ly = rl.y + Math.sin(k * 2.1 + t * 8) * beamH * 0.42
+        const s = 24 + (k % 3) * 8
+        ctx.drawImage(flareTex, lx - s * 0.5, ly - s * 0.5, s, s)
+      }
     }
     ctx.restore()
   }
@@ -1261,26 +1272,18 @@ function drawSanctuary(
       ctx.arc(0, -drawH * 0.52, glowR, 0, Math.PI * 2)
       ctx.fill()
 
-      // Rotating ground mana rune ring (grows richer with manaLevel)
+      // Rotating ground mana rune circle (shared anime VFX texture)
       if (manaLevel >= 2) {
+        const chronoTex = getVfxAsset('fx_chrono_circle')
         ctx.save()
         ctx.translate(0, -8)
         ctx.scale(1, 0.32)
-        ctx.rotate(t * 0.9)
-        ctx.strokeStyle = manaLevel >= 4 ? 'rgba(253, 224, 71, 0.55)' : 'rgba(56, 189, 248, 0.42)'
-        ctx.lineWidth = manaLevel >= 4 ? 3.5 : 2.5
-        ctx.setLineDash([14, 10])
-        ctx.beginPath()
-        ctx.arc(0, 0, drawW * 0.48, 0, Math.PI * 2)
-        ctx.stroke()
-        if (manaLevel >= 4) {
-          ctx.rotate(-t * 1.6)
-          ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)'
-          ctx.lineWidth = 2.5
-          ctx.setLineDash([8, 12])
-          ctx.beginPath()
-          ctx.arc(0, 0, drawW * 0.58, 0, Math.PI * 2)
-          ctx.stroke()
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = manaLevel >= 4 ? 0.68 : 0.42
+        ctx.rotate(t * 0.5)
+        const runeSize = drawW * (manaLevel >= 4 ? 1.24 : 1.05)
+        if (chronoTex) {
+          ctx.drawImage(chronoTex, -runeSize * 0.5, -runeSize * 0.5, runeSize, runeSize)
         }
         ctx.restore()
       }
@@ -1297,35 +1300,41 @@ function drawSanctuary(
       ctx.drawImage(asset.sprite, -drawW * 0.5, -drawH, drawW, drawH)
     }
 
-    // Rising ambient mana motes around intact sanctuary
+    // Rising soft starlight mana flares around intact sanctuary
     if (!isDestroyed) {
-      const moteCount = manaLevel >= 4 ? 7 : 4
+      const flareTex = getVfxAsset('fx_starlight_flare')
+      const moteCount = manaLevel >= 4 ? 6 : 3
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
       for (let i = 0; i < moteCount; i++) {
-        const phase = (t * (0.45 + (i % 3) * 0.12) + i * 0.27) % 1
+        const phase = (t * (0.42 + (i % 3) * 0.12) + i * 0.27) % 1
         const mx = Math.sin(t * 1.8 + i * 2.1) * (drawW * 0.34)
-        const my = -16 - phase * (drawH * 0.92)
-        const ma = Math.sin(phase * Math.PI) * 0.78
-        ctx.fillStyle =
-          stateId === 'sanctuary_damaged'
-            ? `rgba(251, 113, 133, ${ma})`
-            : i % 2 === 0
-              ? `rgba(125, 211, 252, ${ma})`
-              : `rgba(253, 224, 71, ${ma})`
-        ctx.beginPath()
-        ctx.arc(mx, my, 2.2 + (i % 2) * 1.1, 0, Math.PI * 2)
-        ctx.fill()
+        const my = -18 - phase * (drawH * 0.9)
+        const ma = Math.sin(phase * Math.PI) * 0.72
+        ctx.globalAlpha = ma
+        if (flareTex && stateId !== 'sanctuary_damaged') {
+          const s = 16 + (i % 2) * 7
+          ctx.drawImage(flareTex, mx - s * 0.5, my - s * 0.5, s, s)
+        } else {
+          ctx.fillStyle = stateId === 'sanctuary_damaged' ? '#fb7185' : '#7dd3fc'
+          ctx.beginPath()
+          ctx.arc(mx, my, 2.8, 0, Math.PI * 2)
+          ctx.fill()
+        }
       }
+      ctx.restore()
     }
 
-    // Level-up upward golden/cyan light pillar
+    // Level-up upward golden/cyan light pillar (lighter additive glow)
     if (upgradeFlash > 0.02 && !isDestroyed) {
       ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
       ctx.globalAlpha = Math.min(0.85, upgradeFlash * 0.85)
-      const pillarGrad = ctx.createLinearGradient(0, 0, 0, -drawH * 1.35)
-      pillarGrad.addColorStop(0, 'rgba(56, 189, 248, 0.75)')
-      pillarGrad.addColorStop(0.5, 'rgba(253, 224, 71, 0.55)')
-      pillarGrad.addColorStop(1, 'rgba(253, 224, 71, 0)')
-      const pillarW = drawW * (0.55 + (1 - upgradeFlash) * 0.25)
+      const pillarW = drawW * (0.7 + (1 - upgradeFlash) * 0.28)
+      const pillarGrad = ctx.createLinearGradient(-pillarW * 0.5, 0, pillarW * 0.5, 0)
+      pillarGrad.addColorStop(0, 'rgba(56, 189, 248, 0)')
+      pillarGrad.addColorStop(0.5, 'rgba(254, 240, 138, 0.85)')
+      pillarGrad.addColorStop(1, 'rgba(56, 189, 248, 0)')
       ctx.fillStyle = pillarGrad
       ctx.fillRect(-pillarW * 0.5, -drawH * 1.35, pillarW, drawH * 1.35)
       ctx.restore()
@@ -1487,25 +1496,19 @@ function drawVoidRift(
       ctx.arc(0, -drawH * 0.5, glowR, 0, Math.PI * 2)
       ctx.fill()
 
-      // Rotating ground abyss rune ring
-      ctx.save()
-      ctx.translate(0, -8)
-      ctx.scale(1, 0.32)
-      ctx.rotate(-t * (crisisTriggered ? 1.5 : 0.85))
-      ctx.strokeStyle = crisisTriggered ? 'rgba(251, 113, 133, 0.58)' : 'rgba(168, 85, 247, 0.48)'
-      ctx.lineWidth = crisisTriggered ? 3.5 : 2.5
-      ctx.setLineDash([14, 10])
-      ctx.beginPath()
-      ctx.arc(0, 0, drawW * 0.5, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.rotate(t * 2.1)
-      ctx.strokeStyle = crisisTriggered ? 'rgba(244, 63, 94, 0.42)' : 'rgba(192, 132, 252, 0.35)'
-      ctx.lineWidth = 2
-      ctx.setLineDash([7, 11])
-      ctx.beginPath()
-      ctx.arc(0, 0, drawW * 0.6, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.restore()
+      // Rotating ground abyss rune (shared fx_void_vortex texture)
+      const vortexTex = getVfxAsset('fx_void_vortex')
+      if (vortexTex) {
+        ctx.save()
+        ctx.translate(0, -8)
+        ctx.scale(1, 0.32)
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = crisisTriggered ? 0.78 : 0.54
+        ctx.rotate(-t * (crisisTriggered ? 1.2 : 0.65))
+        const runeSize = drawW * 1.25
+        ctx.drawImage(vortexTex, -runeSize * 0.5, -runeSize * 0.5, runeSize, runeSize)
+        ctx.restore()
+      }
     }
 
     // Subtle breathing pulse on intact gate so it feels alive
@@ -1533,68 +1536,26 @@ function drawVoidRift(
     }
     ctx.restore()
 
-    // Active Swirling Void Vortex & Crackling Lightning inside the portal arch
+    // Active Spinning Void Vortex Texture inside the portal arch
     if (!isDestroyed) {
+      const vortexTex = getVfxAsset('fx_void_vortex')
       const portalCx = 0
       const portalCy = -drawH * 0.44
-      const swirlR = drawW * 0.25
-      const swirlSpeed = crisisTriggered ? 4.2 : 2.3
+      const swirlSize = drawW * 0.62
 
       ctx.save()
       ctx.translate(portalCx, portalCy)
-
-      // Swirling energy arcs
-      for (let i = 0; i < 4; i++) {
+      ctx.globalCompositeOperation = 'lighter'
+      if (vortexTex) {
         ctx.save()
-        ctx.rotate(t * swirlSpeed + (i * Math.PI) / 2)
-        ctx.strokeStyle =
-          crisisTriggered
-            ? i % 2 === 0
-              ? 'rgba(251, 113, 133, 0.72)'
-              : 'rgba(253, 186, 116, 0.55)'
-            : i % 2 === 0
-              ? 'rgba(192, 132, 252, 0.68)'
-              : 'rgba(244, 114, 182, 0.5)'
-        ctx.lineWidth = 2.6
-        ctx.lineCap = 'round'
-        ctx.beginPath()
-        ctx.arc(0, 0, swirlR * (0.45 + (i % 2) * 0.3), 0, Math.PI * 0.85)
-        ctx.stroke()
+        ctx.rotate(t * (crisisTriggered ? 2.2 : 1.15))
+        ctx.globalAlpha = crisisTriggered ? 0.88 : 0.72
+        ctx.drawImage(vortexTex, -swirlSize * 0.5, -swirlSize * 0.5, swirlSize, swirlSize)
         ctx.restore()
-      }
-
-      // Inner pulsing void core
-      const corePulse = 0.75 + Math.sin(t * (crisisTriggered ? 8 : 4.5)) * 0.25
-      const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, swirlR * 0.65 * corePulse)
-      coreGrad.addColorStop(0, crisisTriggered ? 'rgba(254, 205, 211, 0.8)' : 'rgba(233, 213, 255, 0.72)')
-      coreGrad.addColorStop(0.5, crisisTriggered ? 'rgba(244, 63, 94, 0.45)' : 'rgba(147, 51, 234, 0.4)')
-      coreGrad.addColorStop(1, 'rgba(88, 28, 135, 0)')
-      ctx.fillStyle = coreGrad
-      ctx.beginPath()
-      ctx.arc(0, 0, swirlR * 0.65 * corePulse, 0, Math.PI * 2)
-      ctx.fill()
-
-      // Crackling void lightning bolts around portal arch
-      const boltCount = crisisTriggered ? 3 : 2
-      for (let b = 0; b < boltCount; b++) {
-        const flicker = Math.sin(t * 22 + b * 4.7)
-        if (flicker > 0.25) {
-          const baseA = t * 1.4 + b * 2.3
-          const r0 = swirlR * 0.55
-          const r1 = swirlR * 1.35
-          const midA = baseA + Math.sin(t * 35 + b) * 0.35
-          ctx.strokeStyle = crisisTriggered ? 'rgba(254, 205, 211, 0.82)' : 'rgba(216, 180, 254, 0.78)'
-          ctx.lineWidth = 1.8
-          ctx.beginPath()
-          ctx.moveTo(Math.cos(baseA) * r0, Math.sin(baseA) * r0)
-          ctx.lineTo(Math.cos(midA) * ((r0 + r1) * 0.52), Math.sin(midA) * ((r0 + r1) * 0.52))
-          ctx.lineTo(Math.cos(baseA + 0.12) * r1, Math.sin(baseA + 0.12) * r1)
-          ctx.stroke()
-        }
       }
       ctx.restore()
 
-      // Rising void embers / dark spirit wisps
+      // Rising soft void embers / dark spirit wisps
       const emberCount = crisisTriggered ? 8 : 5
       for (let i = 0; i < emberCount; i++) {
         const phase = (t * (0.55 + (i % 3) * 0.15) + i * 0.23) % 1
