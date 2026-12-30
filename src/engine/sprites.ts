@@ -51,44 +51,44 @@ function getSmoothPingPongFrame(
 }
 
 const EVOLUTION_DISPLAY_HEIGHT: Record<UnitId, number> = {
-  water_jelly: 45,     // 유년기 (Normal)
-  pebble_shield: 66,   // 성장기 (Rare)
-  lightning_fox: 90,   // 성숙기 (SR)
-  galaxy_whale: 146,   // 완전체 (USR - 압도적 크기)
-  time_goddess: 182,   // 궁극체 (LEGEND - 최상위 거대 위엄)
+  water_jelly: 40,     // 일반
+  pebble_shield: 58,   // 레어
+  lightning_fox: 80,   // 슈퍼레어
+  galaxy_whale: 128,   // 울트라레어
+  time_goddess: 156,   // 전설
 }
 
-// Square cell display size for normalized 256x256 4-frame sprite sheets
+// Square cell display size for normalized sprite sheets
 const UNIT_SHEET_CELL_SIZE: Partial<Record<UnitId, number>> = {
-  water_jelly: 62,
-  pebble_shield: 72,
-  lightning_fox: 120,
-  galaxy_whale: 162,
-  time_goddess: 192,
+  water_jelly: 54,
+  pebble_shield: 63,
+  lightning_fox: 102,
+  galaxy_whale: 142,
+  time_goddess: 164,
 }
 
 const ENEMY_SHEET_CELL_SIZE: Partial<Record<EnemyId, number>> = {
-  ink_slime: 62,
-  spiky_hog: 80,
-  dark_turtle: 106,
-  nightmare_bat: 100,
-  boss_cloud_king: 168,
-  boss_iron_shell: 178,
-  boss_clockwork_golem: 196,
-  boss_star_eater: 210,
-  boss_void_emperor: 216,
+  ink_slime: 78,
+  spiky_hog: 102,
+  dark_turtle: 132,
+  nightmare_bat: 122,
+  boss_cloud_king: 200,
+  boss_iron_shell: 214,
+  boss_clockwork_golem: 232,
+  boss_star_eater: 244,
+  boss_void_emperor: 252,
 }
 
 export const ENEMY_DISPLAY_HEIGHT: Record<EnemyId, number> = {
-  ink_slime: 44,
-  spiky_hog: 56,
-  dark_turtle: 78,
-  nightmare_bat: 75,
-  boss_cloud_king: 138,
-  boss_iron_shell: 154,
-  boss_clockwork_golem: 172,
-  boss_star_eater: 180,
-  boss_void_emperor: 188,
+  ink_slime: 55,
+  spiky_hog: 72,
+  dark_turtle: 98,
+  nightmare_bat: 92,
+  boss_cloud_king: 166,
+  boss_iron_shell: 184,
+  boss_clockwork_golem: 202,
+  boss_star_eater: 212,
+  boss_void_emperor: 218,
 }
 
 export function drawStarShape(
@@ -206,7 +206,7 @@ export function drawUnitSprite(
       fps > 0
         ? getSmoothPingPongFrame(time, fps, sheetAsset.frameCount)
         : { frameA: 1, frameB: 1, blend: 0 }
-    const frameIdx = sample.frameA
+    let frameIdx = sample.frameA
 
     // Crisp attack lunge / ranged recoil without artificial whole-body running wobble
     const atkImpulse = attackAnim > 0 ? Math.pow(attackAnim, 0.55) * Math.sin(attackAnim * Math.PI) : 0
@@ -216,7 +216,31 @@ export function drawUnitSprite(
     let scaleX = 1
     let scaleY = 1
 
-    if (isHoverUnit) {
+    if (unitId === 'water_jelly') {
+      // Sync 8-frame bounce poses with real parabolic jump arc + landing squash!
+      const cycle = ((time * (isMoving ? 1.35 : 0.85)) % 1 + 1) % 1
+      if (sheetAsset.frameCount >= 8) {
+        // Frames 0-1: squash/crouch on ground, 2-5: stretch/airborne, 6-7: landing cushion
+        if (cycle < 0.14) frameIdx = 1
+        else if (cycle < 0.28) frameIdx = 2
+        else if (cycle < 0.44) frameIdx = 3
+        else if (cycle < 0.56) frameIdx = 4
+        else if (cycle < 0.72) frameIdx = 5
+        else if (cycle < 0.86) frameIdx = 6
+        else frameIdx = 7
+      }
+      if (cycle < 0.65) {
+        const air = Math.sin((cycle / 0.65) * Math.PI)
+        offsetY = -air * (isMoving ? 24 : 9)
+        scaleX = 1 - air * 0.11
+        scaleY = 1 + air * 0.14
+      } else {
+        const land = Math.sin(((cycle - 0.65) / 0.35) * Math.PI)
+        offsetY = 0
+        scaleX = 1 + land * 0.18
+        scaleY = 1 - land * 0.14
+      }
+    } else if (isHoverUnit) {
       const hoverBase = unitId === 'galaxy_whale' ? -24 : -14
       offsetY = hoverBase + Math.sin(time * 2.6) * 7
       tiltRad = Math.sin(time * 1.9) * ((2.2 * Math.PI) / 180)
@@ -226,13 +250,13 @@ export function drawUnitSprite(
       if (isRangedMagic) {
         offsetX = -atkImpulse * 14
         tiltRad -= atkImpulse * ((8 * Math.PI) / 180)
-        scaleX = 1 + atkImpulse * 0.06
-        scaleY = 1 - atkImpulse * 0.04
+        scaleX *= 1 + atkImpulse * 0.06
+        scaleY *= 1 - atkImpulse * 0.04
       } else {
         offsetX = atkImpulse * (unitId === 'water_jelly' ? 28 : 24)
         tiltRad += atkImpulse * ((9 * Math.PI) / 180)
-        scaleX = 1 + atkImpulse * 0.13
-        scaleY = 1 - atkImpulse * 0.08
+        scaleX *= 1 + atkImpulse * 0.13
+        scaleY *= 1 - atkImpulse * 0.08
       }
     } else if (!isMoving && unitId === 'pebble_shield') {
       // Subtle grounded breathing when braced
@@ -1175,9 +1199,9 @@ export function drawEnemySprite(
             blend: 0,
           }
         : getSmoothPingPongFrame(time, fps, enemySheet.frameCount)
-    const frameIdx = sample.frameA
+    let frameIdx = sample.frameA
 
-    const hoverY =
+    let hoverY =
       enemyId === 'nightmare_bat'
         ? -20 + (isFrozen ? 0 : Math.sin(time * 3.2) * 6.5)
         : enemyId === 'boss_star_eater'
@@ -1191,6 +1215,31 @@ export function drawEnemySprite(
     let tiltRad = 0
     let scaleX = 1
     let scaleY = 1
+
+    if (enemyId === 'ink_slime' && !isFrozen) {
+      const cycle = ((time * (isMoving ? 1.3 : 0.8)) % 1 + 1) % 1
+      if (enemySheet.frameCount >= 8) {
+        if (cycle < 0.14) frameIdx = 1
+        else if (cycle < 0.28) frameIdx = 2
+        else if (cycle < 0.44) frameIdx = 3
+        else if (cycle < 0.56) frameIdx = 4
+        else if (cycle < 0.72) frameIdx = 5
+        else if (cycle < 0.86) frameIdx = 6
+        else frameIdx = 7
+      }
+      if (cycle < 0.65) {
+        const air = Math.sin((cycle / 0.65) * Math.PI)
+        hoverY = -air * (isMoving ? 22 : 8)
+        scaleX = 1 - air * 0.1
+        scaleY = 1 + air * 0.13
+      } else {
+        const land = Math.sin(((cycle - 0.65) / 0.35) * Math.PI)
+        hoverY = 0
+        scaleX = 1 + land * 0.16
+        scaleY = 1 - land * 0.12
+      }
+    }
+
     if (atkImpulse > 0) {
       if (isRanged) {
         offsetX = atkImpulse * 12
@@ -1198,8 +1247,8 @@ export function drawEnemySprite(
       } else {
         offsetX = -atkImpulse * (isBoss ? 24 : 20)
         tiltRad = -atkImpulse * ((8 * Math.PI) / 180)
-        scaleX = 1 + atkImpulse * 0.12
-        scaleY = 1 - atkImpulse * 0.08
+        scaleX *= 1 + atkImpulse * 0.12
+        scaleY *= 1 - atkImpulse * 0.08
       }
     }
 
