@@ -1,5 +1,24 @@
 import type { EnemyId, UnitId } from '../types/game'
-import { getEnemyAsset, getEnemySpriteSheet, getUnitAsset, getUnitSpriteSheet } from './unitAssets'
+import { getEnemyAsset, getEnemySpriteSheet, getUnitAsset, getUnitSpriteSheet, getWhaleLayers } from './unitAssets'
+
+const PING_PONG_4 = [0, 1, 2, 3, 2, 1]
+
+function getSmoothPingPongFrame(
+  time: number,
+  fps: number,
+  frameCount: number,
+): { frameA: number; frameB: number; blend: number } {
+  if (fps <= 0 || frameCount <= 1) {
+    return { frameA: 0, frameB: 0, blend: 0 }
+  }
+  const seq = frameCount === 4 ? PING_PONG_4 : Array.from({ length: frameCount }, (_, i) => i)
+  const pos = Math.max(0, time) * fps
+  const idx = Math.floor(pos)
+  const frac = pos - idx
+  const frameA = seq[idx % seq.length]
+  const frameB = seq[(idx + 1) % seq.length]
+  return { frameA, frameB, blend: frac }
+}
 
 const EVOLUTION_DISPLAY_HEIGHT: Record<UnitId, number> = {
   water_jelly: 45,     // 유년기 (Normal)
@@ -138,25 +157,26 @@ export function drawUnitSprite(
     const fps =
       unitId === 'lightning_fox'
         ? isMoving
-          ? 11
-          : 4.5
+          ? 24
+          : 11
         : unitId === 'pebble_shield'
           ? isMoving
-            ? 6.5
+            ? 14
             : 0
-          : isHoverUnit
+          : unitId === 'time_goddess'
             ? isMoving
-              ? 6.5
-              : 5.0
+              ? 16
+              : 12
             : isMoving
-              ? 7.5
-              : 4.5
+              ? 16
+              : 10
 
-    // Pick continuous 4-frame index (planted stance Frame 1 when shielder stops to guard/strike)
-    const frameIdx =
+    // Smooth ping-pong + sub-frame blend (planted stance Frame 1 when shielder stops to guard/strike)
+    const sample =
       fps > 0
-        ? Math.floor(Math.max(0, time) * fps) % sheetAsset.frameCount
-        : 1
+        ? getSmoothPingPongFrame(time, fps, sheetAsset.frameCount)
+        : { frameA: 1, frameB: 1, blend: 0 }
+    const frameIdx = sample.frameA
 
     // Crisp attack lunge / ranged recoil without artificial whole-body running wobble
     const atkImpulse = attackAnim > 0 ? Math.pow(attackAnim, 0.55) * Math.sin(attackAnim * Math.PI) : 0
@@ -294,6 +314,22 @@ export function drawUnitSprite(
       cellSize,
       cellSize,
     )
+    if (sample.frameB !== sample.frameA && sample.blend > 0.04) {
+      ctx.save()
+      ctx.globalAlpha = sample.blend * 0.46
+      ctx.drawImage(
+        sheetAsset.sheet,
+        sample.frameB * sheetAsset.frameWidth,
+        0,
+        sheetAsset.frameWidth,
+        sheetAsset.frameHeight,
+        -cellSize * 0.5,
+        -cellSize,
+        cellSize,
+        cellSize,
+      )
+      ctx.restore()
+    }
 
     if (hitFlash > 0.05) {
       ctx.save()
@@ -448,6 +484,86 @@ export function drawUnitSprite(
       ctx.beginPath()
       ctx.arc(0, auraCy, auraR, 0, Math.PI * 2)
       ctx.fill()
+    }
+
+    if (unitId === 'galaxy_whale' && !isPortrait) {
+      const whaleLayers = getWhaleLayers()
+      const whaleBody = whaleLayers.body
+      const whaleHalo = whaleLayers.halo
+      const bodySprite = whaleBody?.ready ? whaleBody.sprite : asset.sprite
+      const bodyFlash = whaleBody?.ready ? whaleBody.flashSprite : asset.flashSprite
+      const bW = whaleBody?.ready ? drawH * (whaleBody.width / Math.max(1, whaleBody.height)) : drawW
+
+      // Graceful 60fps swimming wave & organic stretch (no awkward wing flapping)
+      const swimStretch = Math.sin(time * 5.2) * 0.025
+      ctx.save()
+      ctx.scale(1 + swimStretch, 1 - swimStretch)
+
+      // Trailing nebula stardust behind tail
+      for (let i = 0; i < 6; i++) {
+        const phase = (time * 0.95 + i * 0.17) % 1
+        const sx = -bW * 0.2 - phase * bW * 0.45
+        const sy = -drawH * 0.44 + Math.sin(time * 4.5 + i * 1.7) * 10
+        const sa = Math.sin(phase * Math.PI) * 0.85
+        ctx.fillStyle = i % 2 === 0 ? `rgba(125, 211, 252, ${sa})` : `rgba(253, 224, 71, ${sa})`
+        drawStarShape(ctx, sx, sy, 4, 4.5 - phase * 2, 1.8, time * 2.4 + i)
+        ctx.fill()
+      }
+
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(bodySprite, -bW * 0.5, -drawH, bW, drawH)
+
+      if (hitFlash > 0.05) {
+        ctx.save()
+        ctx.globalAlpha = Math.min(0.88, hitFlash * 0.9)
+        ctx.drawImage(bodyFlash, -bW * 0.5, -drawH, bW, drawH)
+        ctx.restore()
+      }
+      ctx.restore()
+
+      // Independently animated Golden Celestial Astrolabe Halo above Luna Whale's head!
+      const haloX = bW * 0.06 + Math.sin(time * 2.4) * 5
+      const haloY = -drawH * 0.96 + Math.sin(time * 3.6 + 0.9) * 6.5
+      ctx.save()
+      ctx.translate(haloX, haloY)
+
+      // 60fps rotating golden rune ring around the astrolabe
+      ctx.save()
+      ctx.scale(1, 0.38)
+      ctx.rotate(time * 1.7)
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.62)'
+      ctx.lineWidth = 2.2
+      ctx.setLineDash([12, 8])
+      ctx.beginPath()
+      ctx.arc(0, 0, drawH * 0.38, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+
+      // 3D precession wobble on the golden astrolabe sprite itself
+      const haloScaleX = 0.93 + Math.cos(time * 2.8) * 0.09
+      const haloTilt = Math.sin(time * 2.0) * 0.14
+      ctx.rotate(haloTilt)
+      ctx.scale(haloScaleX, 1)
+
+      if (whaleHalo?.ready) {
+        const haloSize = drawH * 0.62
+        ctx.drawImage(whaleHalo.sprite, -haloSize * 0.5, -haloSize * 0.5, haloSize, haloSize)
+      }
+
+      // Orbiting starlight beads around the astrolabe
+      for (let i = 0; i < 3; i++) {
+        const a = time * 2.8 + (i * Math.PI * 2) / 3
+        const ox = Math.cos(a) * drawH * 0.34
+        const oy = Math.sin(a) * drawH * 0.13
+        ctx.fillStyle = i === 0 ? '#fde047' : '#7dd3fc'
+        drawStarShape(ctx, ox, oy, 4, i === 0 ? 5.8 : 4.2, 2.0, a * 1.5)
+        ctx.fill()
+      }
+      ctx.restore()
+
+      ctx.restore()
+      return
     }
 
     ctx.imageSmoothingEnabled = true
@@ -1068,31 +1184,34 @@ export function drawEnemySprite(
     const fps =
       enemyId === 'spiky_hog'
         ? isMoving
-          ? 12.5
-          : 5
+          ? 26
+          : 12
         : enemyId === 'dark_turtle' || enemyId === 'boss_iron_shell'
           ? isMoving
-            ? 5.0
+            ? 12
             : 0
           : enemyId === 'boss_clockwork_golem'
             ? isMoving
-              ? 5.4
-              : 3.5
+              ? 13
+              : 9
             : enemyId === 'nightmare_bat' || enemyId === 'boss_star_eater'
-              ? 8.0
+              ? 18
               : enemyId === 'boss_void_emperor'
-                ? 6.5
+                ? 15
                 : enemyId === 'boss_cloud_king'
-                  ? 6.5
+                  ? 15
                   : isMoving
-                    ? 7.5
-                    : 4.5
-    const frameIdx =
+                    ? 16
+                    : 10
+    const sample =
       isFrozen || fps <= 0
-        ? enemyId === 'dark_turtle' || enemyId === 'boss_iron_shell'
-          ? 1
-          : 0
-        : Math.floor(Math.max(0, time) * fps) % enemySheet.frameCount
+        ? {
+            frameA: enemyId === 'dark_turtle' || enemyId === 'boss_iron_shell' ? 1 : 0,
+            frameB: enemyId === 'dark_turtle' || enemyId === 'boss_iron_shell' ? 1 : 0,
+            blend: 0,
+          }
+        : getSmoothPingPongFrame(time, fps, enemySheet.frameCount)
+    const frameIdx = sample.frameA
 
     const hoverY =
       enemyId === 'nightmare_bat'
@@ -1184,6 +1303,22 @@ export function drawEnemySprite(
       cellSize,
       cellSize,
     )
+    if (!isFrozen && sample.frameB !== sample.frameA && sample.blend > 0.04) {
+      ctx.save()
+      ctx.globalAlpha = sample.blend * 0.46
+      ctx.drawImage(
+        enemySheet.sheet,
+        sample.frameB * enemySheet.frameWidth,
+        0,
+        enemySheet.frameWidth,
+        enemySheet.frameHeight,
+        -cellSize * 0.5,
+        -cellSize,
+        cellSize,
+        cellSize,
+      )
+      ctx.restore()
+    }
 
     if (isFrozen) {
       if (enemySheet.freezeSheet) {

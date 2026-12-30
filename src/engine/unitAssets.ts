@@ -12,7 +12,6 @@ export const UNIT_SHEET_PATHS: Partial<Record<UnitId, string>> = {
   water_jelly: '/assets/units/unit_jelly_sheet.png',
   pebble_shield: '/assets/units/unit_pebble_sheet.png',
   lightning_fox: '/assets/units/unit_fox_sheet.png',
-  galaxy_whale: '/assets/units/unit_whale_sheet.png',
   time_goddess: '/assets/units/unit_goddess_sheet.png',
 }
 
@@ -107,6 +106,8 @@ const enemyCache: Partial<Record<EnemyId, ProcessedSpriteAsset>> = {}
 const enemySheetCache: Partial<Record<EnemyId, ProcessedSpriteSheetAsset>> = {}
 const baseCache: Partial<Record<BaseAssetId, ProcessedSpriteAsset>> = {}
 const bgCache: Partial<Record<BgThemeId, ProcessedBackgroundAsset>> = {}
+let whaleBodyCache: ProcessedSpriteAsset | null = null
+let whaleHaloCache: ProcessedSpriteAsset | null = null
 
 const listeners = new Set<() => void>()
 let preloadPromise: Promise<void> | null = null
@@ -122,6 +123,10 @@ function notifyListeners(): void {
 
 export function getUnitAsset(unitId: UnitId): ProcessedUnitAsset | null {
   return unitCache[unitId] ?? null
+}
+
+export function getWhaleLayers(): { body: ProcessedSpriteAsset | null; halo: ProcessedSpriteAsset | null } {
+  return { body: whaleBodyCache, halo: whaleHaloCache }
 }
 
 export function getUnitSpriteSheet(unitId: UnitId): ProcessedSpriteSheetAsset | null {
@@ -599,6 +604,27 @@ export function preloadAllUnitAssets(): Promise<void> {
     },
   )
 
+  const whaleLayerJobs = [
+    loadImage('/assets/units/unit_whale_body.png').then((img) => {
+      if (!img) return
+      whaleBodyCache = processSpriteCanvas(img, {
+        maxDim: 480,
+        clearInteriorBlackThreshold: 0,
+        includeDataUrl: false,
+      })
+      notifyListeners()
+    }),
+    loadImage('/assets/units/unit_whale_halo.png').then((img) => {
+      if (!img) return
+      whaleHaloCache = processSpriteCanvas(img, {
+        maxDim: 320,
+        clearInteriorBlackThreshold: 0,
+        includeDataUrl: false,
+      })
+      notifyListeners()
+    }),
+  ]
+
   const enemyJobs = (Object.entries(ENEMY_IMAGE_PATHS) as Array<[EnemyId, string]>).map(
     async ([enemyId, src]) => {
       const img = await loadImage(src)
@@ -669,6 +695,7 @@ export function preloadAllUnitAssets(): Promise<void> {
   preloadPromise = Promise.all([
     ...unitJobs,
     ...unitSheetJobs,
+    ...whaleLayerJobs,
     ...enemyJobs,
     ...enemySheetJobs,
     ...baseJobs,
