@@ -1330,7 +1330,9 @@ export class GameSimulation {
         enemy.attackAnim = 1
         this.sanctuaryHp = Math.max(0, this.sanctuaryHp - enemy.atk)
         this.sanctuaryHitFlash = 1
-        this.screenShake = Math.max(this.screenShake, enemy.isBoss ? 9 : 4)
+        if (enemy.isBoss) {
+          this.screenShake = Math.max(this.screenShake, 9)
+        }
         soundEngine.playBaseWarning()
         if (enemy.isBoss) {
           this.spawnBossAttackFx(enemy, SANCTUARY_X + 20, GROUND_Y - 62)
@@ -1425,7 +1427,6 @@ export class GameSimulation {
               maxLife: 0.48,
             })
             this.spawnHeelDust(enemy.x + 12, enemy.y - 2, 1)
-            this.screenShake = Math.max(this.screenShake, 2.2)
           }
         }
       }
