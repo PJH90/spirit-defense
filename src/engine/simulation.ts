@@ -988,6 +988,23 @@ export class GameSimulation {
         heavy ? '#fde68a' : '#7dd3fc',
         heavy,
       )
+      if (heavy) {
+        const splashTarget = this.enemies.find(
+          (e) =>
+            e.uid !== primaryTarget.uid &&
+            e.hp > 0 &&
+            Math.abs(e.x - primaryTarget.x) <= 64,
+        )
+        if (splashTarget) {
+          this.damageEnemy(
+            splashTarget,
+            Math.round(unit.atk * 0.7),
+            Math.round(unit.knockbackPower * 0.8),
+            '#fde68a',
+            false,
+          )
+        }
+      }
       return
     }
 
@@ -1312,7 +1329,9 @@ export class GameSimulation {
 
       const executeEnemyStrikeOnUnit = (unit: UnitEntity) => {
         enemy.attackAnim = 1
-        unit.hp -= enemy.atk
+        const incomingDmg =
+          unit.defId === 'pebble_shield' ? Math.max(1, Math.round(enemy.atk * 0.75)) : enemy.atk
+        unit.hp -= incomingDmg
         unit.hitFlash = 1
         unit.hitResidueTimer = 0.4
         unit.hitResidueKind =
