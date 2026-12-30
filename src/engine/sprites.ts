@@ -14,6 +14,8 @@ const UNIT_SHEET_CELL_SIZE: Partial<Record<UnitId, number>> = {
   water_jelly: 62,
   pebble_shield: 72,
   lightning_fox: 120,
+  galaxy_whale: 162,
+  time_goddess: 192,
 }
 
 const ENEMY_SHEET_CELL_SIZE: Partial<Record<EnemyId, number>> = {
@@ -132,6 +134,7 @@ export function drawUnitSprite(
     ctx.translate(x, y)
 
     const cellSize = UNIT_SHEET_CELL_SIZE[unitId] ?? EVOLUTION_DISPLAY_HEIGHT[unitId]
+    const isHoverUnit = unitId === 'galaxy_whale' || unitId === 'time_goddess'
     const fps =
       unitId === 'lightning_fox'
         ? isMoving
@@ -141,9 +144,13 @@ export function drawUnitSprite(
           ? isMoving
             ? 6.5
             : 0
-          : isMoving
-            ? 7.5
-            : 4.5
+          : isHoverUnit
+            ? isMoving
+              ? 6.5
+              : 5.0
+            : isMoving
+              ? 7.5
+              : 4.5
 
     // Pick continuous 4-frame index (planted stance Frame 1 when shielder stops to guard/strike)
     const frameIdx =
@@ -154,19 +161,26 @@ export function drawUnitSprite(
     // Crisp attack lunge / ranged recoil without artificial whole-body running wobble
     const atkImpulse = attackAnim > 0 ? Math.pow(attackAnim, 0.55) * Math.sin(attackAnim * Math.PI) : 0
     let offsetX = 0
+    let offsetY = 0
     let tiltRad = 0
     let scaleX = 1
     let scaleY = 1
 
+    if (isHoverUnit) {
+      const hoverBase = unitId === 'galaxy_whale' ? -24 : -14
+      offsetY = hoverBase + Math.sin(time * 2.6) * 7
+      tiltRad = Math.sin(time * 1.9) * ((2.2 * Math.PI) / 180)
+    }
+
     if (atkImpulse > 0) {
       if (isRangedMagic) {
         offsetX = -atkImpulse * 14
-        tiltRad = -atkImpulse * ((8 * Math.PI) / 180)
+        tiltRad -= atkImpulse * ((8 * Math.PI) / 180)
         scaleX = 1 + atkImpulse * 0.06
         scaleY = 1 - atkImpulse * 0.04
       } else {
         offsetX = atkImpulse * (unitId === 'water_jelly' ? 28 : 24)
-        tiltRad = atkImpulse * ((9 * Math.PI) / 180)
+        tiltRad += atkImpulse * ((9 * Math.PI) / 180)
         scaleX = 1 + atkImpulse * 0.13
         scaleY = 1 - atkImpulse * 0.08
       }
@@ -176,20 +190,94 @@ export function drawUnitSprite(
       scaleX = 1 - Math.sin(time * 3.5) * 0.015
     }
 
-    ctx.translate(offsetX, 0)
+    ctx.translate(offsetX, offsetY)
     ctx.rotate(tiltRad)
     ctx.scale(scaleX, scaleY)
 
     if (isHighTier) {
-      const auraR = cellSize * 0.52
-      const auraCy = -cellSize * 0.44
+      const auraR = cellSize * (unitId === 'time_goddess' ? 0.6 : 0.54)
+      const auraCy = -cellSize * 0.48
       const aura = ctx.createRadialGradient(0, auraCy, auraR * 0.14, 0, auraCy, auraR)
-      aura.addColorStop(0, 'rgba(251, 191, 36, 0.34)')
-      aura.addColorStop(1, 'rgba(56, 189, 248, 0)')
+      if (unitId === 'time_goddess') {
+        aura.addColorStop(0, 'rgba(255, 245, 196, 0.56)')
+        aura.addColorStop(0.52, 'rgba(251, 191, 36, 0.26)')
+        aura.addColorStop(1, 'rgba(244, 114, 182, 0)')
+      } else if (unitId === 'galaxy_whale') {
+        aura.addColorStop(0, 'rgba(96, 165, 250, 0.5)')
+        aura.addColorStop(0.58, 'rgba(167, 139, 250, 0.24)')
+        aura.addColorStop(1, 'rgba(56, 189, 248, 0)')
+      } else {
+        aura.addColorStop(0, 'rgba(251, 191, 36, 0.34)')
+        aura.addColorStop(1, 'rgba(56, 189, 248, 0)')
+      }
       ctx.fillStyle = aura
       ctx.beginPath()
       ctx.arc(0, auraCy, auraR, 0, Math.PI * 2)
       ctx.fill()
+    }
+
+    // [LEGEND] 크로노아: 회전하는 황금 로마숫자 시계 마법진 & 시침·분침
+    if (unitId === 'time_goddess') {
+      const haloCy = -cellSize * 0.56
+      const haloR = cellSize * 0.46
+      ctx.save()
+      ctx.translate(0, haloCy)
+
+      // Outer counter-rotating starlight ring
+      ctx.save()
+      ctx.rotate(-time * 0.85)
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.52)'
+      ctx.lineWidth = 2.2
+      ctx.setLineDash([10, 8])
+      ctx.beginPath()
+      ctx.arc(0, 0, haloR, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+
+      // Inner rotating clockwork ring with 12 ticks
+      ctx.save()
+      ctx.rotate(time * 0.55)
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.48)'
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      ctx.arc(0, 0, haloR * 0.78, 0, Math.PI * 2)
+      ctx.stroke()
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI * 2) / 12
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(a) * haloR * 0.72, Math.sin(a) * haloR * 0.72)
+        ctx.lineTo(Math.cos(a) * haloR * 0.84, Math.sin(a) * haloR * 0.84)
+        ctx.stroke()
+      }
+      ctx.restore()
+
+      // Sweeping clock hands
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)'
+      ctx.lineCap = 'round'
+      ctx.lineWidth = 2.4
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(Math.cos(time * 0.9) * haloR * 0.46, Math.sin(time * 0.9) * haloR * 0.46)
+      ctx.stroke()
+      ctx.lineWidth = 1.7
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(Math.cos(time * 3.6) * haloR * 0.66, Math.sin(time * 3.6) * haloR * 0.66)
+      ctx.stroke()
+      ctx.restore()
+    }
+
+    // [USR] 루나 웨일: 꼬리 뒤로 흐르는 성운 별가루 입자
+    if (unitId === 'galaxy_whale') {
+      for (let i = 0; i < 5; i++) {
+        const phase = (time * 0.85 + i * 0.2) % 1
+        const sx = -cellSize * 0.18 - phase * cellSize * 0.42
+        const sy = -cellSize * 0.42 + Math.sin(time * 4 + i * 1.7) * 10
+        const sa = Math.sin(phase * Math.PI) * 0.85
+        ctx.fillStyle = i % 2 === 0 ? `rgba(125, 211, 252, ${sa})` : `rgba(253, 224, 71, ${sa})`
+        drawStarShape(ctx, sx, sy, 4, 4.5 - phase * 2, 1.8, time * 2 + i)
+        ctx.fill()
+      }
     }
 
     const sx = frameIdx * sheetAsset.frameWidth
@@ -222,6 +310,30 @@ export function drawUnitSprite(
         cellSize,
       )
       ctx.restore()
+    }
+
+    // Foreground orbiting starlight details for USR & LEGEND
+    if (unitId === 'galaxy_whale') {
+      // Orbiting crescent & star beads around whale & Luna rider
+      for (let i = 0; i < 3; i++) {
+        const a = time * 2.1 + (i * Math.PI * 2) / 3
+        const ox = Math.cos(a) * cellSize * 0.42
+        const oy = -cellSize * 0.58 + Math.sin(a) * cellSize * 0.14
+        ctx.fillStyle = i === 0 ? '#fde047' : '#7dd3fc'
+        drawStarShape(ctx, ox, oy, 4, i === 0 ? 6.5 : 4.8, 2.2, a)
+        ctx.fill()
+      }
+    } else if (unitId === 'time_goddess') {
+      // 5 Orbiting prismatic star shards + rising golden sparkles
+      const prismColors = ['#f472b6', '#fde047', '#38bdf8', '#a78bfa', '#34d399']
+      for (let i = 0; i < 5; i++) {
+        const a = time * 2.5 + (i * Math.PI * 2) / 5
+        const ox = Math.cos(a) * cellSize * 0.45
+        const oy = -cellSize * 0.46 + Math.sin(a) * cellSize * 0.16
+        ctx.fillStyle = prismColors[i]
+        drawStarShape(ctx, ox, oy, 4, 6.2, 2.4, a)
+        ctx.fill()
+      }
     }
 
     ctx.restore()

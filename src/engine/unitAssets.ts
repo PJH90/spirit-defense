@@ -12,6 +12,8 @@ export const UNIT_SHEET_PATHS: Partial<Record<UnitId, string>> = {
   water_jelly: '/assets/units/unit_jelly_sheet.png',
   pebble_shield: '/assets/units/unit_pebble_sheet.png',
   lightning_fox: '/assets/units/unit_fox_sheet.png',
+  galaxy_whale: '/assets/units/unit_whale_sheet.png',
+  time_goddess: '/assets/units/unit_goddess_sheet.png',
 }
 
 export const ENEMY_IMAGE_PATHS: Record<EnemyId, string> = {
