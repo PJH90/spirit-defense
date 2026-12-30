@@ -53,6 +53,7 @@ export class GameSimulation {
   public sanctuaryMaxHp = 1200
   public sanctuaryHp = 1200
   public sanctuaryHitFlash = 0
+  public sanctuaryUpgradeFlash = 0
 
   public enemyBaseMaxHp = 1400
   public enemyBaseHp = 1400
@@ -262,6 +263,7 @@ export class GameSimulation {
     }
     this.sanctuaryHp = this.sanctuaryMaxHp
     this.sanctuaryHitFlash = 0
+    this.sanctuaryUpgradeFlash = 0
     this.enemyBaseMaxHp = this.stagePlan.baseMaxHp
     this.enemyBaseHp = this.stagePlan.baseMaxHp
     this.enemyBaseHitFlash = 0
@@ -305,8 +307,28 @@ export class GameSimulation {
     this.manaLevel = Math.min(MANA_SPRING_LEVELS.length, this.manaLevel + 1)
     soundEngine.playUpgrade()
 
-    this.spawnBurst(SANCTUARY_X, GROUND_Y - 70, 20, '#38bdf8', 'star', 160)
-    this.spawnFloatingText(SANCTUARY_X, GROUND_Y - 120, `마나 샘 Lv.${this.manaLevel}!`, '#7dd3fc', 1.15)
+    this.sanctuaryUpgradeFlash = 1
+    this.magicCircles.push({
+      x: SANCTUARY_X + 6,
+      y: GROUND_Y + 4,
+      radius: 78,
+      color: '#fde047',
+      secondaryColor: '#38bdf8',
+      life: 0.65,
+      maxLife: 0.65,
+      isLegendary: this.manaLevel >= 4,
+    })
+    this.groundRings.push({
+      x: SANCTUARY_X + 6,
+      y: GROUND_Y + 4,
+      maxRadius: 118,
+      color: '#38bdf8',
+      life: 0.55,
+      maxLife: 0.55,
+    })
+    this.spawnBurst(SANCTUARY_X + 6, GROUND_Y - 75, 18, '#38bdf8', 'star', 175)
+    this.spawnBurst(SANCTUARY_X + 6, GROUND_Y - 95, 12, '#fde047', 'star', 195)
+    this.spawnFloatingText(SANCTUARY_X + 6, GROUND_Y - 135, `마나 샘 Lv.${this.manaLevel}!`, '#7dd3fc', 1.2)
     this.pushHudSnapshot()
     return true
   }
@@ -636,6 +658,19 @@ export class GameSimulation {
     // 9. Check Defeat or Stage Clear (Enemy Base destroyed!)
     if (this.sanctuaryHp <= 0) {
       this.sanctuaryHp = 0
+      this.screenShake = 14
+      this.screenFlash = 0.34
+      this.screenFlashColor = '#fb7185'
+      this.groundRings.push({
+        x: SANCTUARY_X + 6,
+        y: GROUND_Y + 4,
+        maxRadius: 155,
+        color: '#f43f5e',
+        life: 0.6,
+        maxLife: 0.6,
+      })
+      this.spawnBurst(SANCTUARY_X + 6, GROUND_Y - 82, 40, '#fb7185', 'star', 240)
+      this.spawnBurst(SANCTUARY_X + 6, GROUND_Y - 60, 24, '#94a3b8', 'spark', 190)
       this.finishRunAsGameOver(false, false)
       return
     }
@@ -1702,6 +1737,7 @@ export class GameSimulation {
 
   private updateVisualFx(dt: number): void {
     this.sanctuaryHitFlash = Math.max(0, this.sanctuaryHitFlash - dt * 4)
+    this.sanctuaryUpgradeFlash = Math.max(0, this.sanctuaryUpgradeFlash - dt * 1.8)
     this.enemyBaseHitFlash = Math.max(0, this.enemyBaseHitFlash - dt * 4)
     this.screenShake = Math.max(0, this.screenShake - dt * 28)
     this.screenFlash = Math.max(0, this.screenFlash - dt * 1.45)

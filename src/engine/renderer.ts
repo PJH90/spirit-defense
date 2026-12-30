@@ -247,6 +247,7 @@ export function renderBattlefield(
     t,
     sim.sanctuaryHp / sim.sanctuaryMaxHp,
     sim.sanctuaryHitFlash,
+    sim.sanctuaryUpgradeFlash,
     sim.manaLevel,
   )
 
@@ -1206,10 +1207,17 @@ function drawSanctuary(
   t: number,
   hpRatio: number,
   hitFlash: number,
+  upgradeFlash: number,
   manaLevel: number,
 ): void {
+  const isDestroyed = hpRatio <= 0
+  const shakeX = hitFlash > 0.05 ? Math.sin(t * 68) * hitFlash * 4.5 : 0
   ctx.save()
-  ctx.translate(x + 6, y)
+  ctx.translate(x + 6 + shakeX, y)
+  if (isDestroyed) {
+    ctx.rotate(-0.06)
+    ctx.translate(0, 8)
+  }
 
   const stateId: BaseAssetId =
     hpRatio <= 0.35
@@ -1220,51 +1228,144 @@ function drawSanctuary(
   const asset = getBaseAsset(stateId)
 
   if (asset?.ready) {
-    const drawH = stateId === 'sanctuary_upgraded' ? 206 : 194
+    // +10% larger scale for imposing base presence
+    const drawH = stateId === 'sanctuary_upgraded' ? 227 : 214
     const aspect = asset.width / Math.max(1, asset.height)
     const drawW = drawH * aspect
 
     // Soft ground contact shadow beneath temple stairs
-    ctx.fillStyle = 'rgba(10, 16, 30, 0.36)'
+    ctx.fillStyle = 'rgba(10, 16, 30, 0.38)'
     ctx.beginPath()
-    ctx.ellipse(0, -4, drawW * 0.44, 16, 0, 0, Math.PI * 2)
+    ctx.ellipse(0, -4, drawW * 0.45, 17, 0, 0, Math.PI * 2)
     ctx.fill()
 
     // Radiant mana glow behind sanctuary (golden when upgraded, warning rose when damaged)
-    const glowR = stateId === 'sanctuary_upgraded' ? 120 : 98
-    const glow = ctx.createRadialGradient(0, -drawH * 0.52, 14, 0, -drawH * 0.52, glowR)
-    if (stateId === 'sanctuary_damaged') {
-      glow.addColorStop(0, 'rgba(251, 113, 133, 0.45)')
-      glow.addColorStop(1, 'rgba(251, 113, 133, 0)')
-    } else if (stateId === 'sanctuary_upgraded') {
-      glow.addColorStop(0, 'rgba(253, 224, 71, 0.52)')
-      glow.addColorStop(0.55, 'rgba(56, 189, 248, 0.25)')
-      glow.addColorStop(1, 'rgba(56, 189, 248, 0)')
-    } else {
-      glow.addColorStop(0, 'rgba(125, 211, 252, 0.38)')
-      glow.addColorStop(1, 'rgba(253, 224, 71, 0)')
+    if (!isDestroyed) {
+      const pulse = 1 + Math.sin(t * 3.1) * 0.05
+      const glowR = (stateId === 'sanctuary_upgraded' ? 134 : 110) * pulse
+      const glow = ctx.createRadialGradient(0, -drawH * 0.52, 16, 0, -drawH * 0.52, glowR)
+      if (stateId === 'sanctuary_damaged') {
+        const warnAlpha = 0.42 + Math.sin(t * 7.5) * 0.14
+        glow.addColorStop(0, `rgba(251, 113, 133, ${warnAlpha})`)
+        glow.addColorStop(1, 'rgba(251, 113, 133, 0)')
+      } else if (stateId === 'sanctuary_upgraded') {
+        glow.addColorStop(0, 'rgba(253, 224, 71, 0.54)')
+        glow.addColorStop(0.55, 'rgba(56, 189, 248, 0.28)')
+        glow.addColorStop(1, 'rgba(56, 189, 248, 0)')
+      } else {
+        glow.addColorStop(0, 'rgba(125, 211, 252, 0.4)')
+        glow.addColorStop(1, 'rgba(253, 224, 71, 0)')
+      }
+      ctx.fillStyle = glow
+      ctx.beginPath()
+      ctx.arc(0, -drawH * 0.52, glowR, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Rotating ground mana rune ring (grows richer with manaLevel)
+      if (manaLevel >= 2) {
+        ctx.save()
+        ctx.translate(0, -8)
+        ctx.scale(1, 0.32)
+        ctx.rotate(t * 0.9)
+        ctx.strokeStyle = manaLevel >= 4 ? 'rgba(253, 224, 71, 0.55)' : 'rgba(56, 189, 248, 0.42)'
+        ctx.lineWidth = manaLevel >= 4 ? 3.5 : 2.5
+        ctx.setLineDash([14, 10])
+        ctx.beginPath()
+        ctx.arc(0, 0, drawW * 0.48, 0, Math.PI * 2)
+        ctx.stroke()
+        if (manaLevel >= 4) {
+          ctx.rotate(-t * 1.6)
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)'
+          ctx.lineWidth = 2.5
+          ctx.setLineDash([8, 12])
+          ctx.beginPath()
+          ctx.arc(0, 0, drawW * 0.58, 0, Math.PI * 2)
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
     }
-    ctx.fillStyle = glow
-    ctx.beginPath()
-    ctx.arc(0, -drawH * 0.52, glowR, 0, Math.PI * 2)
-    ctx.fill()
 
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(asset.sprite, -drawW * 0.5, -drawH, drawW, drawH)
-
-    if (hitFlash > 0.05) {
+    if (isDestroyed) {
       ctx.save()
-      ctx.globalAlpha = Math.min(0.72, hitFlash * 0.8)
-      ctx.drawImage(asset.flashSprite, -drawW * 0.5, -drawH, drawW, drawH)
+      ctx.globalAlpha = 0.65
+      ctx.drawImage(asset.sprite, -drawW * 0.5, -drawH, drawW, drawH)
+      ctx.restore()
+    } else {
+      ctx.drawImage(asset.sprite, -drawW * 0.5, -drawH, drawW, drawH)
+    }
+
+    // Rising ambient mana motes around intact sanctuary
+    if (!isDestroyed) {
+      const moteCount = manaLevel >= 4 ? 7 : 4
+      for (let i = 0; i < moteCount; i++) {
+        const phase = (t * (0.45 + (i % 3) * 0.12) + i * 0.27) % 1
+        const mx = Math.sin(t * 1.8 + i * 2.1) * (drawW * 0.34)
+        const my = -16 - phase * (drawH * 0.92)
+        const ma = Math.sin(phase * Math.PI) * 0.78
+        ctx.fillStyle =
+          stateId === 'sanctuary_damaged'
+            ? `rgba(251, 113, 133, ${ma})`
+            : i % 2 === 0
+              ? `rgba(125, 211, 252, ${ma})`
+              : `rgba(253, 224, 71, ${ma})`
+        ctx.beginPath()
+        ctx.arc(mx, my, 2.2 + (i % 2) * 1.1, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
+    // Level-up upward golden/cyan light pillar
+    if (upgradeFlash > 0.02 && !isDestroyed) {
+      ctx.save()
+      ctx.globalAlpha = Math.min(0.85, upgradeFlash * 0.85)
+      const pillarGrad = ctx.createLinearGradient(0, 0, 0, -drawH * 1.35)
+      pillarGrad.addColorStop(0, 'rgba(56, 189, 248, 0.75)')
+      pillarGrad.addColorStop(0.5, 'rgba(253, 224, 71, 0.55)')
+      pillarGrad.addColorStop(1, 'rgba(253, 224, 71, 0)')
+      const pillarW = drawW * (0.55 + (1 - upgradeFlash) * 0.25)
+      ctx.fillStyle = pillarGrad
+      ctx.fillRect(-pillarW * 0.5, -drawH * 1.35, pillarW, drawH * 1.35)
       ctx.restore()
     }
 
+    // Hit flash + crimson damage arc
+    if (hitFlash > 0.05) {
+      ctx.save()
+      ctx.globalAlpha = Math.min(0.75, hitFlash * 0.82)
+      ctx.drawImage(asset.flashSprite, -drawW * 0.5, -drawH, drawW, drawH)
+      ctx.strokeStyle = '#fb7185'
+      ctx.lineWidth = 3.5
+      ctx.beginPath()
+      ctx.arc(drawW * 0.12, -drawH * 0.45, drawW * 0.36 * (1.15 - hitFlash * 0.3), -0.9, 0.9)
+      ctx.stroke()
+      ctx.restore()
+    }
+
+    // Destroyed smoke plumes
+    if (isDestroyed) {
+      for (let i = 0; i < 5; i++) {
+        const phase = (t * 0.55 + i * 0.21) % 1
+        const sx = Math.sin(i * 1.9 + t) * 24 + (i - 2) * 14
+        const sy = -30 - phase * 110
+        ctx.fillStyle = `rgba(71, 85, 105, ${(1 - phase) * 0.45})`
+        ctx.beginPath()
+        ctx.arc(sx, sy, 10 + phase * 18, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
     // Label plate cleanly above spire
-    const labelText = stateId === 'sanctuary_upgraded' ? `성소 Lv.${manaLevel}` : '정령 성소'
+    const labelText = isDestroyed
+      ? '성소 파괴됨'
+      : stateId === 'sanctuary_upgraded'
+        ? `성소 Lv.${manaLevel}`
+        : '정령 성소'
     ctx.font = "700 12px 'Jua', sans-serif"
     ctx.textAlign = 'center'
-    ctx.fillStyle = stateId === 'sanctuary_damaged' ? '#fecdd3' : '#fef3c7'
+    ctx.fillStyle = isDestroyed ? '#94a3b8' : stateId === 'sanctuary_damaged' ? '#fecdd3' : '#fef3c7'
     ctx.strokeStyle = 'rgba(15,23,42,0.88)'
     ctx.lineWidth = 3.2
     ctx.strokeText(labelText, 0, -drawH - 6)
@@ -1347,8 +1448,9 @@ function drawVoidRift(
   hitFlash: number,
   crisisTriggered: boolean,
 ): void {
+  const shakeX = hitFlash > 0.05 ? Math.sin(t * 68) * hitFlash * 4 : 0
   ctx.save()
-  ctx.translate(x - 10, y)
+  ctx.translate(x - 10 + shakeX, y)
 
   const stateId: BaseAssetId =
     hpRatio <= 0
@@ -1360,20 +1462,21 @@ function drawVoidRift(
   const clamped = Math.max(0, Math.min(1, hpRatio))
 
   if (asset?.ready) {
-    const drawH = stateId === 'dark_gate_destroyed' ? 166 : 196
+    // +10% larger scale for imposing enemy gate presence
+    const drawH = stateId === 'dark_gate_destroyed' ? 183 : 216
     const aspect = asset.width / Math.max(1, asset.height)
     const drawW = drawH * aspect
 
     // Ground shadow under dark obsidian gate
     ctx.fillStyle = 'rgba(10, 12, 24, 0.44)'
     ctx.beginPath()
-    ctx.ellipse(0, -4, drawW * 0.45, 16, 0, 0, Math.PI * 2)
+    ctx.ellipse(0, -4, drawW * 0.45, 17, 0, 0, Math.PI * 2)
     ctx.fill()
 
     // Pulsing dark portal aura behind gate (intensifies in <=50% HP crisis, vanishes when destroyed)
     if (stateId !== 'dark_gate_destroyed') {
       const pulse = 1 + Math.sin(t * (crisisTriggered ? 7.2 : 3.8)) * 0.08
-      const glowR = (crisisTriggered ? 124 : 98) * pulse
+      const glowR = (crisisTriggered ? 136 : 108) * pulse
       const glow = ctx.createRadialGradient(0, -drawH * 0.5, 14, 0, -drawH * 0.5, glowR)
       glow.addColorStop(0, crisisTriggered ? 'rgba(244, 63, 94, 0.72)' : 'rgba(168, 85, 247, 0.52)')
       glow.addColorStop(0.58, crisisTriggered ? 'rgba(159, 18, 57, 0.36)' : 'rgba(88, 28, 135, 0.3)')
