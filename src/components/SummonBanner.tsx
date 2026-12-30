@@ -37,21 +37,21 @@ export function SummonBanner({ event }: SummonBannerProps) {
         <div className="relative z-10 min-w-0">
           <div className="flex items-center gap-1.5">
             {isLegendary ? (
-              <Crown className="h-4 w-4 fill-amber-300 text-amber-200" />
+              <Crown className="h-3.5 w-3.5 fill-amber-300 text-amber-200" />
             ) : (
-              <Sparkles className="h-4 w-4 text-amber-200" />
+              <Sparkles className="h-3.5 w-3.5 text-amber-200" />
             )}
-            <span className="rounded-md bg-amber-300/25 px-2 py-0.5 text-[11px] font-black tracking-wider text-amber-100">
-              {isLegendary ? '전설 수호신 강림!' : '울트라레어 등장!'}
+            <span className="rounded-md bg-amber-300/25 px-2 py-0.5 text-[11px] font-black tracking-wide text-amber-100">
+              {isLegendary ? '전설 소환!' : '울트라레어 소환!'}
             </span>
+            <span className="text-[11px] font-bold text-amber-100/80">{event.unitTitle}</span>
           </div>
 
-          <div className="font-display mt-0.5 text-xl text-white drop-shadow sm:text-2xl">
-            {event.unitName}
-          </div>
-
-          <div className="text-xs font-medium text-amber-100/90">
-            {event.unitTitle} · <span className="font-bold text-amber-200">{event.specialName}</span>
+          <div className="font-display mt-0.5 flex items-baseline gap-2 text-lg text-white drop-shadow sm:text-2xl">
+            <span>{event.unitName}</span>
+            <span className="rounded-md bg-black/30 px-2 py-0.5 font-sans text-xs font-bold text-amber-200">
+              {event.specialName}
+            </span>
           </div>
         </div>
       </div>
