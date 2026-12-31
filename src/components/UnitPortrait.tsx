@@ -16,9 +16,7 @@ export function UnitPortrait({ unitId, size = 64, className = '', animated = fal
     preloadAllUnitAssets()
     const sync = () => {
       const processed = getUnitAsset(unitId)
-      if (processed?.dataUrl) {
-        setSrc(processed.dataUrl)
-      }
+      setSrc(processed?.dataUrl ?? UNIT_IMAGE_PATHS[unitId])
     }
     sync()
     return subscribeUnitAssets(sync)

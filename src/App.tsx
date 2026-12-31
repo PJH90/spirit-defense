@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BottomControls } from './components/BottomControls'
 import { CodexModal } from './components/CodexModal'
 import { DeckUpgradeModal } from './components/DeckUpgradeModal'
+import { GachaModal } from './components/GachaModal'
 import { ResultModal } from './components/ResultModal'
 import { StageClearModal } from './components/StageClearModal'
 import { SummonBanner } from './components/SummonBanner'
@@ -16,15 +17,18 @@ import { renderBattlefield } from './engine/renderer'
 import { GameSimulation } from './engine/simulation'
 import {
   addDebugGold,
+  addDebugStarShards,
   buyShrineUpgrade,
   loadSaveData,
   markTutorialCompleted,
+  performGachaSummon,
   reorderEquippedDeck,
   toggleEquipUnit,
+  unlockAllForDebug,
   upgradeUnitLevel,
 } from './engine/storage'
 import { preloadAllUnitAssets } from './engine/unitAssets'
-import type { HudSnapshot, SaveData, ShrineUpgrades, UnitId } from './types/game'
+import type { ActiveUltimateId, GachaPullResult, HudSnapshot, SaveData, ShrineUpgrades, UnitId } from './types/game'
 
 interface ClickSpark {
   id: number
@@ -38,8 +42,11 @@ export function App() {
   const [sfxEnabled, setSfxEnabled] = useState(() => soundManager.isSfxEnabled())
   const [codexOpen, setCodexOpen] = useState(false)
   const [deckOpen, setDeckOpen] = useState(false)
+  const [gachaOpen, setGachaOpen] = useState(false)
   const [clickSparks, setClickSparks] = useState<ClickSpark[]>([])
   const sparkIdRef = useRef(1)
+  const saveDataRef = useRef(saveData)
+  saveDataRef.current = saveData
 
   useEffect(() => {
     preloadAllUnitAssets()
@@ -141,12 +148,14 @@ export function App() {
   const handleOpenWorldMap = useCallback(() => {
     setCodexOpen(false)
     setDeckOpen(false)
+    setGachaOpen(false)
     simRef.current?.openWorldMap()
   }, [])
 
   const handleStartStage = useCallback((stageNum: number) => {
     setCodexOpen(false)
     setDeckOpen(false)
+    setGachaOpen(false)
     simRef.current?.startStage(stageNum)
   }, [])
 
@@ -156,6 +165,10 @@ export function App() {
 
   const handleUpgradeMana = useCallback(() => {
     simRef.current?.upgradeManaSpring()
+  }, [])
+
+  const handleCastUltimate = useCallback((kind: ActiveUltimateId) => {
+    simRef.current?.castActiveUltimate(kind)
   }, [])
 
   const handleTogglePause = useCallback(() => {
@@ -208,20 +221,42 @@ export function App() {
     })
   }, [])
 
-  const handleDebugUnlockAll = useCallback(() => {
+  const handleGachaSummon = useCallback((mode: 'single' | 'multi'): GachaPullResult[] | null => {
+    const outcome = performGachaSummon(saveDataRef.current, mode)
+    if (!outcome) return null
+    setSaveData(outcome.save)
+    return outcome.results
+  }, [])
+
+  const handleDebugAddGold = useCallback(() => {
     setSaveData((prev) => {
       soundManager.playUpgrade()
       return addDebugGold(prev, 1000)
     })
   }, [])
 
-  // Keyboard shortcuts (1-5 summon equipped deck slot, Q mana upgrade, Space pause, F speed)
+  const handleDebugAddShards = useCallback(() => {
+    setSaveData((prev) => {
+      soundManager.playUpgrade()
+      return addDebugStarShards(prev, 3000)
+    })
+  }, [])
+
+  const handleDebugUnlockAll = useCallback(() => {
+    setSaveData((prev) => {
+      soundManager.playUpgrade()
+      return unlockAllForDebug(prev)
+    })
+  }, [])
+
+  // Keyboard shortcuts (1-5 summon equipped deck slot, Q mana upgrade, E/R ultimates, Space pause, F speed)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (codexOpen || deckOpen) {
+      if (codexOpen || deckOpen || gachaOpen) {
         if (e.key === 'Escape') {
           setCodexOpen(false)
           setDeckOpen(false)
+          setGachaOpen(false)
         }
         return
       }
@@ -233,6 +268,8 @@ export function App() {
         const unitId = saveData.equippedDeck[slotIdx]
         if (unitId) handleSummon(unitId)
       } else if (key === 'q') handleUpgradeMana()
+      else if (key === 'e') handleCastUltimate('meteor_strike')
+      else if (key === 'r') handleCastUltimate('divine_blessing')
       else if (key === 'f') handleToggleSpeed()
       else if (e.code === 'Space') {
         e.preventDefault()
@@ -244,10 +281,12 @@ export function App() {
   }, [
     codexOpen,
     deckOpen,
+    gachaOpen,
     hud.phase,
     saveData.equippedDeck,
     handleSummon,
     handleUpgradeMana,
+    handleCastUltimate,
     handleTogglePause,
     handleToggleSpeed,
   ])
@@ -255,14 +294,14 @@ export function App() {
   // Sync dynamic BGM track with screen & boss state
   const hasActiveBoss = hud.activeBoss !== null
   useEffect(() => {
-    if (hud.phase === 'title' || hud.phase === 'world_map' || codexOpen || deckOpen) {
+    if (hud.phase === 'title' || hud.phase === 'world_map' || codexOpen || deckOpen || gachaOpen) {
       soundManager.setBgmTrack('lobby')
     } else if (hud.phase === 'playing' || hud.phase === 'relic_select') {
       soundManager.setBgmTrack(hasActiveBoss ? 'boss' : 'battle')
     } else {
       soundManager.setBgmTrack('none')
     }
-  }, [hud.phase, hasActiveBoss, codexOpen, deckOpen])
+  }, [hud.phase, hasActiveBoss, codexOpen, deckOpen, gachaOpen])
 
   return (
     <main className="safe-shell relative flex h-dvh w-screen flex-col overflow-hidden bg-[#152035]">
@@ -330,13 +369,15 @@ export function App() {
         </div>
       </div>
 
-      {/* Bottom Controls: Mana Spring Upgrade + Equipped 5-Slot Summon Cards */}
+      {/* Bottom Controls: Mana Spring Upgrade + Equipped 5-Slot Summon Cards + Player Active Ultimates */}
       <BottomControls
         hud={hud}
         equippedDeck={saveData.equippedDeck}
         unitLevels={saveData.unitLevels}
+        unitTranscendence={saveData.unitTranscendence}
         onSummon={handleSummon}
         onUpgradeMana={handleUpgradeMana}
+        onCastUltimate={handleCastUltimate}
       />
 
       {/* Title Screen Overlay */}
@@ -357,26 +398,36 @@ export function App() {
 
             <p className="short-hide mt-2 max-w-lg text-xs leading-relaxed text-slate-200 sm:text-sm">
               스테이지를 돌파해 <strong className="text-amber-200">수호신 동료</strong>를 영입하고,
-              골드로 강화한 나만의 <strong className="text-sky-200">5인 덱</strong>으로{' '}
-              <strong className="text-rose-200">STAGE 10</strong> 정복에 도전하세요!
+              별빛 소환과 초월 강화로 완성한 <strong className="text-sky-200">5인 덱</strong>으로{' '}
+              <strong className="text-rose-200">STAGE 20</strong> 정복에 도전하세요!
             </p>
 
-            {/* Live Animated 5-Tier Lineup Preview */}
-            <div className="mt-2.5 flex flex-nowrap items-end justify-center gap-1.5 sm:mt-4 sm:gap-3">
-              {UNITS.map((u, idx) => {
+            {/* Live Animated 5-Tier (13 Guardians) Lineup Preview */}
+            <div className="mt-2.5 flex flex-wrap items-end justify-center gap-1.5 sm:mt-4 sm:gap-2">
+              {UNITS.map((u) => {
                 const isUnlocked = saveData.unlockedUnits.includes(u.id)
+                const portraitSize =
+                  u.rarity === 'legendary'
+                    ? 48
+                    : u.rarity === 'usr'
+                      ? 44
+                      : u.rarity === 'sr'
+                        ? 40
+                        : u.rarity === 'rare'
+                          ? 38
+                          : 34
                 return (
                   <div
                     key={u.id}
-                    className={`flex flex-col items-center rounded-xl border border-amber-300/25 bg-[#121e33]/85 px-2 py-1.5 sm:rounded-2xl sm:px-2.5 sm:py-2 ${
+                    className={`flex w-[64px] flex-col items-center rounded-xl border border-amber-300/25 bg-[#121e33]/85 px-1 py-1 sm:w-[78px] sm:rounded-2xl sm:px-2 sm:py-1.5 ${
                       !isUnlocked ? 'opacity-70' : ''
                     }`}
                   >
                     <div className={!isUnlocked ? 'brightness-0' : ''}>
-                      <UnitPortrait unitId={u.id} size={44 + idx * 4} animated={isUnlocked} className="short-title-portrait" />
+                      <UnitPortrait unitId={u.id} size={portraitSize} animated={isUnlocked} className="short-title-portrait" />
                     </div>
                     <span className="mt-0.5 text-[9px] font-bold text-amber-200 sm:text-[10px]">{u.rarityShort}</span>
-                    <span className="text-[10px] font-medium text-slate-200 sm:text-[11px]">
+                    <span className="max-w-full truncate text-[9px] font-medium text-slate-200 sm:text-[10px]">
                       {isUnlocked ? u.name : '???'}
                     </span>
                   </div>
@@ -394,6 +445,16 @@ export function App() {
               >
                 <Play className="h-4 w-4 fill-white sm:h-5 sm:w-5" />
                 <span>출격하기</span>
+              </button>
+
+              <button
+                id="btn-title-gacha"
+                type="button"
+                onClick={() => setGachaOpen(true)}
+                className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-2xl border border-fuchsia-300/75 bg-gradient-to-r from-fuchsia-600/80 to-purple-600/80 px-4 py-2 text-xs font-extrabold text-white shadow-[0_0_18px_rgba(192,132,252,0.45)] transition hover:brightness-110 active:scale-95 sm:px-5 sm:py-3 sm:text-sm"
+              >
+                <Sparkles className="h-4 w-4 text-amber-200" />
+                <span>별빛 소환</span>
               </button>
 
               <button
@@ -418,7 +479,7 @@ export function App() {
             </div>
 
             <div className="short-hide mt-2.5 text-xs font-medium text-amber-200/80">
-              해금 스테이지 STAGE {saveData.unlockedStages} · 보유 골드 {saveData.gold.toLocaleString()} G · 별조각{' '}
+              해금 스테이지 STAGE {saveData.unlockedStages} · 보유 골드 {saveData.gold.toLocaleString()} G · 별빛 조각{' '}
               {saveData.starShards.toLocaleString()}★
             </div>
           </div>
@@ -431,7 +492,10 @@ export function App() {
           saveData={saveData}
           onSelectStage={handleStartStage}
           onOpenDeck={() => setDeckOpen(true)}
+          onOpenGacha={() => setGachaOpen(true)}
           onOpenCodex={() => setCodexOpen(true)}
+          onDebugAddGold={handleDebugAddGold}
+          onDebugAddShards={handleDebugAddShards}
           onDebugUnlockAll={handleDebugUnlockAll}
         />
       )}
@@ -458,6 +522,16 @@ export function App() {
         />
       )}
 
+      {/* Starlight Altar Gacha Modal */}
+      {gachaOpen && (
+        <GachaModal
+          saveData={saveData}
+          onClose={() => setGachaOpen(false)}
+          onSummon={handleGachaSummon}
+          onDebugAddShards={handleDebugAddShards}
+        />
+      )}
+
       {/* Guardian Deck & Gold Level-Up Modal */}
       {deckOpen && (
         <DeckUpgradeModal
@@ -466,6 +540,8 @@ export function App() {
           onToggleEquip={handleToggleEquip}
           onReorderDeck={handleReorderDeck}
           onUpgradeUnit={handleUpgradeUnit}
+          onDebugAddGold={handleDebugAddGold}
+          onDebugAddShards={handleDebugAddShards}
           onDebugUnlockAll={handleDebugUnlockAll}
         />
       )}

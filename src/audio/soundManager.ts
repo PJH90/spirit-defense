@@ -705,6 +705,137 @@ class SoundManager {
     this.playTone(ctx, 164.81, now + 0.04, 0.72, 'triangle', 0.11, 73.42)
     this.playNoiseBurst(ctx, now, 0.65, 0.14, 950, 180)
   }
+
+  /** 플레이어 액티브 필살기 1: 천벌의 별빛 유성 (웅장한 낙하 & 다중 폭발음) */
+  public playMeteorStrike(): void {
+    const ctx = this.canPlay('ult_meteor', 0.2)
+    if (!ctx) return
+    const now = ctx.currentTime
+    // Falling cosmic whistle + deep sub-bass impact
+    this.playTone(ctx, 980, now, 0.26, 'sine', 0.12, 160)
+    this.playNoiseBurst(ctx, now + 0.08, 0.55, 0.18, 1200, 140)
+    this.playTone(ctx, 120, now + 0.12, 0.62, 'sawtooth', 0.16, 38)
+    this.playTone(ctx, 82.41, now + 0.16, 0.68, 'triangle', 0.18, 32)
+    // Shimmering starlight chime tail
+    ;[523.25, 783.99, 1046.5].forEach((f, i) => {
+      this.playTone(ctx, f, now + 0.2 + i * 0.05, 0.35, 'sine', 0.08)
+    })
+  }
+
+  /** 플레이어 액티브 필살기 2: 여신의 축복 (신성한 치유 하프 & 공명음) */
+  public playDivineBlessing(): void {
+    const ctx = this.canPlay('ult_blessing', 0.2)
+    if (!ctx) return
+    const now = ctx.currentTime
+    const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98]
+    notes.forEach((f, i) => {
+      this.playTone(ctx, f, now + i * 0.045, 0.48, 'sine', 0.095)
+      this.playTone(ctx, f * 0.5, now + i * 0.045, 0.42, 'triangle', 0.045)
+    })
+  }
+
+  /** 별빛 제단 가챠 1: 별빛 구체 낙하음 */
+  public playGachaOrbDrop(): void {
+    const ctx = this.canPlay('gacha_drop', 0.08)
+    if (!ctx) return
+    const now = ctx.currentTime
+    this.playTone(ctx, 1320, now, 0.35, 'sine', 0.1, 440)
+    this.playTone(ctx, 880, now + 0.05, 0.3, 'triangle', 0.07, 330)
+  }
+
+  /** 별빛 제단 가챠 2: 마법진 응축(기 모으기) */
+  public playGachaCharge(): void {
+    const ctx = this.canPlay('gacha_charge', 0.12)
+    if (!ctx) return
+    const now = ctx.currentTime
+    this.playTone(ctx, 146.83, now, 0.85, 'sine', 0.09, 293.66)
+    this.playTone(ctx, 220, now + 0.05, 0.8, 'triangle', 0.06, 440)
+    ;[523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      this.playTone(ctx, f, now + 0.18 + idx * 0.13, 0.28, 'sine', 0.045, f * 1.15)
+    })
+  }
+
+  /** 별빛 제단 가챠 3: 결정 균열 & 승격 역전음 */
+  public playGachaCrack(isUpgrade = false): void {
+    const ctx = this.canPlay('gacha_crack', 0.06)
+    if (!ctx) return
+    const now = ctx.currentTime
+    this.playNoiseBurst(ctx, now, 0.11, 0.14, 3400, 1200)
+    this.playTone(ctx, 1480, now, 0.14, 'triangle', 0.11, 880)
+    if (isUpgrade) {
+      ;[659.25, 880, 1174.66, 1567.98, 2093.0].forEach((f, idx) => {
+        this.playTone(ctx, f, now + 0.07 + idx * 0.045, 0.38, 'sine', 0.095)
+      })
+      this.playTone(ctx, 110, now + 0.06, 0.45, 'sine', 0.15, 220)
+    }
+  }
+
+  /** 별빛 제단 가챠 4: 카드 순차 뒤집기 */
+  public playGachaCardFlip(rarity: Rarity): void {
+    const ctx = this.canPlay('gacha_flip', 0.045)
+    if (!ctx) return
+    const now = ctx.currentTime
+    this.playNoiseBurst(ctx, now, 0.045, 0.05, 2200, 900)
+    if (rarity === 'legendary' || rarity === 'usr') {
+      const f = rarity === 'legendary' ? 1046.5 : 880
+      this.playTone(ctx, f, now + 0.01, 0.26, 'triangle', 0.1, f * 1.25)
+      this.playTone(ctx, f * 1.5, now + 0.04, 0.24, 'sine', 0.07)
+    } else if (rarity === 'sr') {
+      this.playTone(ctx, 659.25, now + 0.01, 0.18, 'triangle', 0.085, 880)
+    } else if (rarity === 'rare') {
+      this.playTone(ctx, 523.25, now + 0.01, 0.14, 'sine', 0.075, 659.25)
+    } else {
+      this.playTone(ctx, 440, now + 0.01, 0.1, 'sine', 0.06, 523.25)
+    }
+  }
+
+  /** 별빛 제단 가챠 5: UR / LR 단독 스포트라이트 컷신 팡파르 */
+  public playGachaSpotlight(rarity: Rarity): void {
+    const ctx = this.canPlay('gacha_spotlight', 0.12)
+    if (!ctx) return
+    const now = ctx.currentTime
+    const isLr = rarity === 'legendary'
+    this.playTone(ctx, isLr ? 65.41 : 82.41, now, 0.9, 'sine', 0.2, 42)
+    this.playNoiseBurst(ctx, now, 0.3, 0.11, 2400, 500)
+    const chord = isLr
+      ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093.0]
+      : [440, 554.37, 659.25, 880, 1108.73, 1318.51]
+    chord.forEach((f, idx) => {
+      this.playTone(ctx, f, now + 0.05 + idx * 0.055, 0.65, 'triangle', 0.1)
+      this.playTone(ctx, f * 0.5, now + 0.05 + idx * 0.055, 0.55, 'sine', 0.06)
+    })
+  }
+
+  /** 별빛 제단 가챠: 등급별 카드 오픈 팡파르 */
+  public playGachaReveal(rarity: Rarity): void {
+    const ctx = this.canPlay('gacha_reveal', 0.05)
+    if (!ctx) return
+    const now = ctx.currentTime
+    if (rarity === 'legendary') {
+      const seq = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093.0]
+      seq.forEach((f, i) => {
+        this.playTone(ctx, f, now + i * 0.05, 0.55, 'triangle', 0.12)
+        this.playTone(ctx, f * 0.5, now + i * 0.05, 0.5, 'sine', 0.08)
+      })
+      this.playNoiseBurst(ctx, now + 0.05, 0.35, 0.08, 2600, 900)
+    } else if (rarity === 'usr') {
+      const seq = [587.33, 739.99, 880, 1174.66, 1479.98]
+      seq.forEach((f, i) => {
+        this.playTone(ctx, f, now + i * 0.055, 0.42, 'sine', 0.11)
+        this.playTone(ctx, f * 1.5, now + i * 0.055 + 0.02, 0.25, 'triangle', 0.04)
+      })
+    } else if (rarity === 'sr') {
+      const seq = [523.25, 659.25, 783.99, 1046.5]
+      seq.forEach((f, i) => {
+        this.playTone(ctx, f, now + i * 0.05, 0.32, 'triangle', 0.095)
+      })
+    } else if (rarity === 'rare') {
+      this.playTone(ctx, 523.25, now, 0.18, 'sine', 0.09)
+      this.playTone(ctx, 783.99, now + 0.06, 0.24, 'sine', 0.09)
+    } else {
+      this.playTone(ctx, 587.33, now, 0.14, 'sine', 0.08, 720)
+    }
+  }
 }
 
 export const soundManager = new SoundManager()

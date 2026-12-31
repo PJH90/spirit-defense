@@ -113,11 +113,21 @@ export function renderBattlefield(
       const my = 54 + ((i * 67) % 250) + Math.sin(t * 1.8 + i) * 10
       const alpha = 0.22 + Math.sin(t * 2.6 + i * 1.4) * 0.18
       ctx.fillStyle =
-        bgAsset.id === 'sunset_fortress'
-          ? `rgba(254, 215, 170, ${alpha})`
-          : bgAsset.id === 'aurora_void'
-            ? `rgba(167, 243, 208, ${alpha})`
-            : `rgba(255, 251, 235, ${alpha})`
+        bgAsset.id === 'sunset_fortress' || bgAsset.id === 'volcano_gorge'
+          ? `rgba(254, 180, 120, ${alpha})`
+          : bgAsset.id === 'crystal_cave'
+            ? i % 2 === 0
+              ? `rgba(192, 132, 252, ${alpha})`
+              : `rgba(103, 232, 249, ${alpha})`
+            : bgAsset.id === 'sky_temple'
+              ? `rgba(254, 240, 138, ${alpha})`
+              : bgAsset.id === 'astral_rift'
+                ? i % 2 === 0
+                  ? `rgba(216, 180, 254, ${alpha})`
+                  : `rgba(253, 224, 71, ${alpha})`
+                : bgAsset.id === 'aurora_void'
+                  ? `rgba(167, 243, 208, ${alpha})`
+                  : `rgba(255, 251, 235, ${alpha})`
       drawStarShape(ctx, mx, my, 4, i % 3 === 0 ? 3.5 : 2.1, 0.9, t + i)
       ctx.fill()
     }
@@ -324,6 +334,47 @@ export function renderBattlefield(
     ctx.restore()
   }
 
+  // 9.7. [Stage 16 용암 히드라] 바닥 용암 장판 (Lava Pools)
+  for (const pool of sim.lavaPools) {
+    const fade = Math.min(1, pool.life / 0.5, (pool.maxLife - pool.life) / 0.25 + 0.2)
+    const pulse = 1 + Math.sin(t * 7 + pool.x) * 0.05
+    ctx.save()
+    ctx.translate(pool.x, pool.y + 1)
+    ctx.scale(1, 0.3)
+    ctx.globalAlpha = 0.85 * fade
+
+    const lavaGrad = ctx.createRadialGradient(0, 0, pool.radius * 0.15, 0, 0, pool.radius * pulse)
+    lavaGrad.addColorStop(0, 'rgba(254, 240, 138, 0.92)')
+    lavaGrad.addColorStop(0.45, 'rgba(249, 115, 22, 0.78)')
+    lavaGrad.addColorStop(0.78, 'rgba(220, 38, 38, 0.55)')
+    lavaGrad.addColorStop(1, 'rgba(127, 29, 29, 0)')
+    ctx.fillStyle = lavaGrad
+    ctx.beginPath()
+    ctx.arc(0, 0, pool.radius * pulse, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(0, 0, pool.radius * 0.72 * pulse, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+
+    // Rising tiny molten embers above the pool
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (let b = 0; b < 3; b++) {
+      const bp = (t * 1.6 + b * 0.33 + pool.x * 0.01) % 1
+      const bx = pool.x + Math.sin(t * 4 + b * 2.2) * pool.radius * 0.55
+      const by = pool.y - bp * 26
+      ctx.fillStyle = b % 2 === 0 ? `rgba(254, 240, 138, ${(1 - bp) * fade})` : `rgba(249, 115, 22, ${(1 - bp) * fade})`
+      ctx.beginPath()
+      ctx.arc(bx, by, 3.8 * (1 - bp * 0.5), 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+
   // 10. Draw Shadows & Entities sorted by Y for crisp overlap depth
   type RenderItem = { y: number; draw: () => void }
   const renderQueue: RenderItem[] = []
@@ -333,16 +384,20 @@ export function renderBattlefield(
       y: unit.y,
       draw: () => {
         // Dynamic ground contact shadow (grounded vs jumping vs hovering depth!)
-        const isHover = unit.defId === 'galaxy_whale' || unit.defId === 'time_goddess'
+        const isHover =
+          unit.defId === 'galaxy_whale' ||
+          unit.defId === 'time_goddess' ||
+          unit.defId === 'unit_hawk' ||
+          unit.defId === 'unit_dragon'
         const isJumper = unit.defId === 'water_jelly'
         const shadowBaseW =
-          unit.defId === 'time_goddess'
-            ? 66
-            : unit.defId === 'galaxy_whale'
-              ? 88
-              : unit.defId === 'lightning_fox'
-                ? 46
-                : unit.defId === 'pebble_shield'
+          unit.defId === 'time_goddess' || unit.defId === 'unit_dragon'
+            ? 68
+            : unit.defId === 'galaxy_whale' || unit.defId === 'unit_tortoise'
+              ? 82
+              : unit.defId === 'lightning_fox' || unit.defId === 'unit_hawk'
+                ? 44
+                : unit.defId === 'pebble_shield' || unit.defId === 'unit_ember'
                   ? 36
                   : 24
         const jumpMod = isJumper
@@ -401,6 +456,32 @@ export function renderBattlefield(
         )
         ctx.restore()
 
+        // [UR 대지 거북장로] 고대 룬 에메랄드·황금 육각 대지 보호막 스프라이트 오버레이
+        if (unit.shieldHp > 0 && unit.shieldTimer > 0) {
+          const shR = Math.max(30, shadowBaseW * 0.88)
+          const shCy = unit.y - shR * 0.8 - (isHover ? 16 : 0)
+          const shieldTex = getVfxAsset('fx_tortoise_shield')
+          ctx.save()
+          ctx.translate(drawX, shCy)
+          if (shieldTex) {
+            ctx.globalCompositeOperation = 'lighter'
+            ctx.globalAlpha = 0.62 + Math.sin(t * 4.5 + unit.uid) * 0.1
+            ctx.rotate(Math.sin(t * 1.4 + unit.uid) * 0.12)
+            const s = shR * 2.2
+            ctx.drawImage(shieldTex, -s * 0.5, -s * 0.5, s, s)
+          } else {
+            const shGrad = ctx.createRadialGradient(-shR * 0.25, -shR * 0.25, 2, 0, 0, shR)
+            shGrad.addColorStop(0, 'rgba(209, 250, 229, 0.22)')
+            shGrad.addColorStop(0.68, 'rgba(52, 211, 153, 0.14)')
+            shGrad.addColorStop(1, 'rgba(16, 185, 129, 0.42)')
+            ctx.fillStyle = shGrad
+            ctx.beginPath()
+            ctx.arc(0, 0, shR, 0, Math.PI * 2)
+            ctx.fill()
+          }
+          ctx.restore()
+        }
+
         // 0.4s lingering elemental hit residue particles on unit
         if (unit.hitResidueTimer > 0 && unit.hitResidueKind !== 'none') {
           const rCol =
@@ -410,7 +491,11 @@ export function renderBattlefield(
                 ? '#fde047'
                 : unit.hitResidueKind === 'water'
                   ? '#38bdf8'
-                  : '#fb923c'
+                  : unit.hitResidueKind === 'wind'
+                    ? '#34d399'
+                    : unit.hitResidueKind === 'earth'
+                      ? '#fde047'
+                      : '#fb923c'
           ctx.save()
           ctx.globalAlpha = Math.min(0.9, unit.hitResidueTimer * 2.2)
           for (let r = 0; r < 2; r++) {
@@ -424,25 +509,42 @@ export function renderBattlefield(
         }
 
         // Unit HP Bar positioned cleanly above each evolution-tier illustration
-        if (unit.hp < unit.maxHp || unit.rarity === 'usr' || unit.rarity === 'legendary') {
+        if (
+          unit.hp < unit.maxHp ||
+          unit.shieldHp > 0 ||
+          unit.rarity === 'usr' ||
+          unit.rarity === 'legendary'
+        ) {
           const hpOffsetY =
             unit.defId === 'time_goddess'
-              ? 250
-              : unit.defId === 'galaxy_whale'
-                ? 216
-                : unit.defId === 'lightning_fox'
-                  ? 124
-                  : unit.defId === 'pebble_shield'
-                    ? 94
-                    : 68
+              ? 200
+              : unit.defId === 'unit_dragon'
+                ? 192
+                : unit.defId === 'galaxy_whale'
+                  ? 182
+                  : unit.defId === 'unit_tortoise'
+                    ? 148
+                    : unit.defId === 'lightning_fox' || unit.defId === 'unit_hawk'
+                      ? 112
+                      : unit.defId === 'pebble_shield' || unit.defId === 'unit_ember'
+                        ? 82
+                        : 66
+          const barW = Math.max(40, unit.radius * 1.45)
           drawEntityHpBar(
             ctx,
             drawX,
             unit.y - hpOffsetY,
-            Math.max(40, unit.radius * 1.45),
+            barW,
             unit.hp / unit.maxHp,
             unit.rarity === 'legendary' ? '#fde047' : unit.rarity === 'usr' ? '#60a5fa' : '#4ade80',
           )
+          if (unit.shieldHp > 0 && unit.shieldMaxHp > 0 && unit.shieldTimer > 0) {
+            const shRatio = Math.max(0, Math.min(1, unit.shieldHp / unit.shieldMaxHp))
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.75)'
+            ctx.fillRect(drawX - barW * 0.5, unit.y - hpOffsetY - 5, barW, 3.5)
+            ctx.fillStyle = '#34d399'
+            ctx.fillRect(drawX - barW * 0.5, unit.y - hpOffsetY - 5, barW * shRatio, 3.5)
+          }
         }
       },
     })
@@ -455,8 +557,10 @@ export function renderBattlefield(
         const displayH = ENEMY_DISPLAY_HEIGHT[enemy.defId]
         const isHoverEnemy =
           enemy.defId === 'nightmare_bat' ||
+          enemy.defId === 'enemy_sky_warden' ||
           enemy.defId === 'boss_star_eater' ||
-          enemy.defId === 'boss_void_emperor'
+          enemy.defId === 'boss_void_emperor' ||
+          enemy.defId === 'boss_omega'
         const shadowW = enemy.isBoss
           ? Math.max(58, displayH * 0.36)
           : Math.max(24, displayH * 0.42)
@@ -496,6 +600,7 @@ export function renderBattlefield(
           enemy.hitFlash,
           enemy.freezeTimer > 0,
           enemy.isMoving,
+          Boolean(enemy.isEnraged),
         )
         ctx.restore()
 
@@ -522,7 +627,13 @@ export function renderBattlefield(
               ? '#fde047'
               : enemy.hitResidueKind === 'water'
                 ? '#38bdf8'
-                : '#c084fc'
+                : enemy.hitResidueKind === 'wind'
+                  ? '#34d399'
+                  : enemy.hitResidueKind === 'earth'
+                    ? '#fde047'
+                    : enemy.hitResidueKind === 'fire'
+                      ? '#fb923c'
+                      : '#c084fc'
           ctx.save()
           ctx.globalAlpha = Math.min(0.9, enemy.hitResidueTimer * 2.2)
           for (let r = 0; r < 2; r++) {
@@ -530,6 +641,28 @@ export function renderBattlefield(
             const ry = enemy.y - displayH * (0.45 + r * 0.25) + Math.sin(t * 12 + r) * 6
             ctx.fillStyle = rCol
             drawStarShape(ctx, rx, ry, 4, 5.5, 2.2, t * 9 + r)
+            ctx.fill()
+          }
+          ctx.restore()
+        }
+
+        // [LR 이그니스 드래곤] 3초 불꽃 화상(Burn DoT) 시각화 이펙트
+        if (enemy.burnTimer > 0) {
+          ctx.save()
+          ctx.globalCompositeOperation = 'lighter'
+          const burnAlpha = Math.min(0.88, enemy.burnTimer * 0.8 + 0.25)
+          for (let f = 0; f < 3; f++) {
+            const phase = (t * 2.4 + f * 0.33) % 1
+            const fx = drawX + Math.sin(t * 8 + f * 2.4) * (enemy.radius * 0.55)
+            const fy = enemy.y - displayH * (0.28 + phase * 0.52)
+            const fr = (enemy.isBoss ? 11 : 7) * (1 - phase * 0.55)
+            const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, fr * 1.4)
+            fg.addColorStop(0, `rgba(254, 240, 138, ${burnAlpha * (1 - phase * 0.4)})`)
+            fg.addColorStop(0.55, `rgba(249, 115, 22, ${burnAlpha * 0.75 * (1 - phase * 0.5)})`)
+            fg.addColorStop(1, 'rgba(220, 38, 38, 0)')
+            ctx.fillStyle = fg
+            ctx.beginPath()
+            ctx.arc(fx, fy, fr * 1.4, 0, Math.PI * 2)
             ctx.fill()
           }
           ctx.restore()
@@ -548,6 +681,21 @@ export function renderBattlefield(
           ctx.arc(0, 0, ringR, t * 2.5, t * 2.5 + Math.PI * 2)
           ctx.stroke()
           ctx.setLineDash([])
+          ctx.restore()
+        }
+
+        if (enemy.stunTimer > 0) {
+          // Spinning golden stun stars from Meteor Strike active ultimate!
+          const stunY = enemy.y - displayH - (isHoverEnemy ? 20 : 6)
+          ctx.save()
+          for (let s = 0; s < 3; s++) {
+            const a = t * 6.5 + (s * Math.PI * 2) / 3
+            const sx = drawX + Math.cos(a) * Math.max(18, enemy.radius * 0.65)
+            const sy = stunY + Math.sin(a) * 6
+            ctx.fillStyle = s % 2 === 0 ? '#fde047' : '#ffffff'
+            drawStarShape(ctx, sx, sy, 4, 6.5, 2.5, t * 4 + s)
+            ctx.fill()
+          }
           ctx.restore()
         }
 
@@ -792,6 +940,98 @@ export function renderBattlefield(
       continue
     }
 
+    if (pr.kind === 'tornado_blade') {
+      // [SR 바람 매] 전용 질풍 회오리 투사체 스프라이트 (fx_hawk_tornado.png)
+      const angle = Math.atan2(pr.targetY - pr.startY, pr.targetX - pr.startX)
+      const hawkTex = getVfxAsset('fx_hawk_tornado')
+      ctx.save()
+      ctx.translate(pr.x, pr.y)
+      ctx.rotate(angle)
+      ctx.globalCompositeOperation = 'lighter'
+      if (hawkTex) {
+        const s = pr.size * 5.2
+        ctx.drawImage(hawkTex, -s * 0.5, -s * 0.5, s, s)
+      } else {
+        const r = pr.size * 1.85
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.85)'
+        ctx.lineWidth = Math.max(3, pr.size * 0.65)
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.arc(-r * 0.25, 0, r, -Math.PI * 0.44, Math.PI * 0.44)
+        ctx.stroke()
+      }
+      ctx.restore()
+      ctx.restore()
+      continue
+    }
+
+    if (pr.kind === 'light_spear') {
+      // [천공 파수꾼] 원거리 황금 빛창 투척
+      const angle = Math.atan2(pr.targetY - pr.startY, pr.targetX - pr.startX)
+      ctx.save()
+      ctx.translate(pr.x, pr.y)
+      ctx.rotate(angle)
+      ctx.globalCompositeOperation = 'lighter'
+      const len = pr.size * 3.4
+      const spearGrad = ctx.createLinearGradient(-len, 0, len * 0.45, 0)
+      spearGrad.addColorStop(0, 'rgba(250, 204, 21, 0)')
+      spearGrad.addColorStop(0.55, 'rgba(250, 204, 21, 0.92)')
+      spearGrad.addColorStop(1, '#ffffff')
+      ctx.strokeStyle = spearGrad
+      ctx.lineWidth = 4.5
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(-len, 0)
+      ctx.lineTo(len * 0.45, 0)
+      ctx.stroke()
+
+      // Diamond radiant spearhead
+      ctx.fillStyle = '#fffbeb'
+      ctx.beginPath()
+      ctx.moveTo(len * 0.6, 0)
+      ctx.lineTo(len * 0.05, -6.5)
+      ctx.lineTo(len * 0.22, 0)
+      ctx.lineTo(len * 0.05, 6.5)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+      ctx.restore()
+      continue
+    }
+
+    if (pr.kind === 'hydra_fireball' || pr.kind === 'omega_meteor') {
+      // [용암 히드라 화염구 / 차원 파괴자 오메가 차원 유성]
+      const tailFrac = pr.kind === 'omega_meteor' ? 0.56 : 0.42
+      const trailX = pr.x + (pr.startX - pr.x) * tailFrac
+      const trailY = pr.y + (pr.startY - pr.y) * tailFrac
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      const tg = ctx.createLinearGradient(trailX, trailY, pr.x, pr.y)
+      tg.addColorStop(0, 'rgba(255,255,255,0)')
+      tg.addColorStop(0.55, pr.color)
+      tg.addColorStop(1, pr.coreColor)
+      ctx.strokeStyle = tg
+      ctx.lineWidth = pr.size * 1.15
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(trailX, trailY)
+      ctx.lineTo(pr.x, pr.y)
+      ctx.stroke()
+
+      const og = ctx.createRadialGradient(pr.x, pr.y, 2, pr.x, pr.y, pr.size * 1.65)
+      og.addColorStop(0, '#ffffff')
+      og.addColorStop(0.35, pr.coreColor)
+      og.addColorStop(0.7, pr.color)
+      og.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = og
+      ctx.beginPath()
+      ctx.arc(pr.x, pr.y, pr.size * 1.65, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+      ctx.restore()
+      continue
+    }
+
     // Tapered glowing starlight tail streak back toward origin
     const tailFrac = pr.kind === 'star_meteor' ? 0.52 : 0.34
     const trailX = pr.x + (pr.startX - pr.x) * tailFrac
@@ -956,6 +1196,38 @@ export function renderBattlefield(
       pGrad.addColorStop(1, 'rgba(253, 224, 71, 0)')
       ctx.fillStyle = pGrad
       ctx.fillRect(-w, -360, w * 2, 368)
+    } else if (hi.kind === 'firefly_spark') {
+      const fx = getVfxAsset('fx_firefly_spark')
+      if (fx && fx.complete && fx.naturalWidth > 0) {
+        const size = hi.radius * (1.5 + prog * 0.9)
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = Math.min(0.92, p * 1.3)
+        ctx.rotate(prog * 1.2)
+        ctx.drawImage(fx, -size * 0.5, -size * 0.5, size, size)
+        ctx.restore()
+      }
+    } else if (hi.kind === 'mushroom_spore') {
+      const fx = getVfxAsset('fx_mushroom_spore')
+      if (fx && fx.complete && fx.naturalWidth > 0) {
+        const size = hi.radius * (1.6 + prog * 0.95)
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = Math.min(0.88, p * 1.25)
+        ctx.rotate(-prog * 0.9)
+        ctx.drawImage(fx, -size * 0.5, -size * 0.5, size, size)
+        ctx.restore()
+      }
+    } else if (hi.kind === 'coral_wave') {
+      const fx = getVfxAsset('fx_coral_wave')
+      if (fx && fx.complete && fx.naturalWidth > 0) {
+        const size = hi.radius * (1.4 + prog * 1.15)
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = Math.min(0.9, p * 1.35)
+        ctx.drawImage(fx, -size * 0.5, -size * 0.5, size, size)
+        ctx.restore()
+      }
     } else if (hi.kind === 'burst') {
       // Crit / Heavy Hit crisp shockwave ring + 4-point flare
       const r = hi.radius * (0.35 + prog * 0.85)
@@ -1136,6 +1408,242 @@ export function renderBattlefield(
         ctx.stroke()
       }
       ctx.restore()
+    } else if (hi.kind === 'wood_bonk') {
+      // [N 새싹 도토리] 전용 나뭇잎 회오리 & 황금 충격파 스프라이트 (fx_acorn_dash.png)
+      ctx.globalCompositeOperation = 'lighter'
+      const tex = getVfxAsset('fx_acorn_dash')
+      const size = hi.radius * (2.1 + prog * 1.1)
+      if (tex) {
+        ctx.save()
+        ctx.rotate(prog * 1.4)
+        ctx.drawImage(tex, -size * 0.5, -size * 0.5, size, size)
+        ctx.restore()
+      } else {
+        ctx.strokeStyle = hi.color
+        ctx.lineWidth = Math.max(1.5, 4.2 * p)
+        ctx.beginPath()
+        ctx.arc(0, 0, hi.radius * (0.4 + prog * 0.78), 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    } else if (hi.kind === 'ember_thorns') {
+      // [R 불꽃 고슴도치] 전용 마그마 불꽃 가시 폭발 스프라이트 (fx_ember_spikes.png)
+      ctx.globalCompositeOperation = 'lighter'
+      const tex = getVfxAsset('fx_ember_spikes')
+      const size = hi.radius * (1.9 + prog * 1.15)
+      if (tex) {
+        ctx.save()
+        ctx.rotate(prog * 0.55)
+        ctx.drawImage(tex, -size * 0.5, -size * 0.5, size, size)
+        ctx.restore()
+      } else {
+        const r = hi.radius * (0.42 + prog * 0.72)
+        ctx.strokeStyle = '#f97316'
+        ctx.lineWidth = Math.max(1.5, 4 * p)
+        ctx.beginPath()
+        ctx.arc(0, 0, r, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    } else if (hi.kind === 'tornado_slash') {
+      // [SR 바람 매] 전용 질풍 회오리 베기 스프라이트 (fx_hawk_tornado.png)
+      ctx.globalCompositeOperation = 'lighter'
+      const tex = getVfxAsset('fx_hawk_tornado')
+      const size = hi.radius * (1.9 + prog * 1.0)
+      if (tex) {
+        ctx.save()
+        ctx.rotate(prog * 0.65)
+        ctx.drawImage(tex, -size * 0.5, -size * 0.5, size, size)
+        ctx.restore()
+      } else {
+        ctx.strokeStyle = hi.color
+        ctx.lineWidth = Math.max(2, 7 * p)
+        ctx.beginPath()
+        ctx.arc(0, 0, hi.radius * (0.55 + prog * 0.58), -Math.PI * 0.48, Math.PI * 0.48)
+        ctx.stroke()
+      }
+    } else if (hi.kind === 'earth_wave') {
+      // [UR 대지 거북장로] 전용 에메랄드·황금 고대 룬 육각 보호막 충격파 스프라이트 (fx_tortoise_shield.png)
+      ctx.globalCompositeOperation = 'lighter'
+      const tex = getVfxAsset('fx_tortoise_shield')
+      const size = hi.radius * (1.55 + prog * 0.9)
+      if (tex) {
+        ctx.save()
+        ctx.scale(1, 0.48)
+        ctx.rotate(prog * 0.9)
+        ctx.drawImage(tex, -size * 0.5, -size * 0.5, size, size)
+        ctx.restore()
+      } else {
+        ctx.strokeStyle = '#fde047'
+        ctx.lineWidth = Math.max(2, 6 * p)
+        ctx.beginPath()
+        ctx.arc(0, 0, hi.radius * (0.32 + prog * 0.85), 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    } else if (hi.kind === 'lava_breath') {
+      // [LR 이그니스 드래곤] 전용 황금·적색 용암 화염 브레스 스프라이트 (fx_dragon_breath.png)
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = Math.min(0.95, p * 1.4)
+      const tex = getVfxAsset('fx_dragon_breath')
+      const len = hi.radius * (0.72 + Math.min(0.45, prog * 0.72))
+      const h = len * 0.56
+      if (tex) {
+        ctx.drawImage(tex, -18, -h * 0.5, len + 26, h)
+      } else {
+        const coneGrad = ctx.createLinearGradient(0, 0, len, 0)
+        coneGrad.addColorStop(0, 'rgba(255, 251, 235, 0.95)')
+        coneGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.8)')
+        coneGrad.addColorStop(1, 'rgba(185, 28, 28, 0)')
+        ctx.fillStyle = coneGrad
+        ctx.beginPath()
+        ctx.moveTo(0, -10)
+        ctx.lineTo(len, -58)
+        ctx.lineTo(len, 58)
+        ctx.lineTo(0, 10)
+        ctx.closePath()
+        ctx.fill()
+      }
+    } else if (hi.kind === 'crystal_shard') {
+      // [수정 골렘] 보라·청록 수정 파편 비산 이펙트
+      ctx.globalCompositeOperation = 'lighter'
+      const r = hi.radius * (0.4 + prog * 0.8)
+      for (let s = 0; s < 5; s++) {
+        const a = (s * Math.PI * 2) / 5 + prog * 0.5
+        const dist = r * (0.45 + prog * 0.65)
+        ctx.save()
+        ctx.translate(Math.cos(a) * dist, Math.sin(a) * dist)
+        ctx.rotate(a)
+        ctx.fillStyle = s % 2 === 0 ? hi.color : hi.coreColor
+        ctx.beginPath()
+        ctx.moveTo(8 * p, 0)
+        ctx.lineTo(0, -3.5 * p)
+        ctx.lineTo(-6 * p, 0)
+        ctx.lineTo(0, 3.5 * p)
+        ctx.closePath()
+        ctx.fill()
+        ctx.restore()
+      }
+    } else if (hi.kind === 'imp_fire_burst') {
+      // [화염 임프 / 용암 히드라] 붉은 화염 폭발 궤적
+      ctx.globalCompositeOperation = 'lighter'
+      const r = hi.radius * (0.4 + prog * 0.82)
+      const fg = ctx.createRadialGradient(0, 0, 2, 0, 0, r)
+      fg.addColorStop(0, 'rgba(254, 240, 138, 0.88)')
+      fg.addColorStop(0.5, 'rgba(239, 68, 68, 0.55)')
+      fg.addColorStop(1, 'rgba(185, 28, 28, 0)')
+      ctx.fillStyle = fg
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.fill()
+
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1.5, 4 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, r * 0.78, -Math.PI * 0.6, Math.PI * 0.6)
+      ctx.stroke()
+    } else if (hi.kind === 'crystal_spikes') {
+      // [Stage 13 수정 군주] 전방 바닥에서 솟구치는 거대 보라·청록 수정 가시 광역기
+      ctx.globalCompositeOperation = 'lighter'
+      const rise = Math.sin(Math.min(1, prog * 2.2) * Math.PI * 0.5) * p
+      const offsets = [-85, -44, 0, 44, 85]
+      const heights = [62, 86, 108, 82, 58]
+      for (let k = 0; k < offsets.length; k++) {
+        const sx = offsets[k]
+        const sh = heights[k] * rise
+        const sw = 15 + (k === 2 ? 5 : 0)
+        const grad = ctx.createLinearGradient(sx, 0, sx, -sh)
+        grad.addColorStop(0, 'rgba(126, 34, 206, 0.85)')
+        grad.addColorStop(0.55, 'rgba(168, 85, 247, 0.9)')
+        grad.addColorStop(1, '#a5f3fc')
+        ctx.fillStyle = grad
+        ctx.beginPath()
+        ctx.moveTo(sx - sw, 2)
+        ctx.lineTo(sx - sw * 0.35, -sh * 0.72)
+        ctx.lineTo(sx, -sh)
+        ctx.lineTo(sx + sw * 0.35, -sh * 0.72)
+        ctx.lineTo(sx + sw, 2)
+        ctx.closePath()
+        ctx.fill()
+
+        ctx.strokeStyle = '#e0f2fe'
+        ctx.lineWidth = 1.6
+        ctx.stroke()
+      }
+    } else if (hi.kind === 'colossus_laser') {
+      // [Stage 19 천공의 수호석상] 전방 황금·청록 천공 레이저 빔
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = Math.min(0.88, p * 1.35)
+      const len = hi.radius
+      const halfH = 18 * p
+      const beamGrad = ctx.createLinearGradient(0, -halfH, 0, halfH)
+      beamGrad.addColorStop(0, 'rgba(56, 189, 248, 0)')
+      beamGrad.addColorStop(0.3, 'rgba(250, 204, 21, 0.78)')
+      beamGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.98)')
+      beamGrad.addColorStop(0.7, 'rgba(56, 189, 248, 0.78)')
+      beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)')
+      ctx.fillStyle = beamGrad
+      ctx.beginPath()
+      ctx.moveTo(0, -halfH * 0.55)
+      ctx.lineTo(len, -halfH * 1.2)
+      ctx.lineTo(len + 18, 0)
+      ctx.lineTo(len, halfH * 1.2)
+      ctx.lineTo(0, halfH * 0.55)
+      ctx.closePath()
+      ctx.fill()
+
+      // Radiant muzzle flare at Colossus chest core
+      const mg = ctx.createRadialGradient(0, 0, 2, 0, 0, 34 * p)
+      mg.addColorStop(0, '#ffffff')
+      mg.addColorStop(0.5, 'rgba(250, 204, 21, 0.7)')
+      mg.addColorStop(1, 'rgba(56, 189, 248, 0)')
+      ctx.fillStyle = mg
+      ctx.beginPath()
+      ctx.arc(0, 0, 34 * p, 0, Math.PI * 2)
+      ctx.fill()
+    } else if (hi.kind === 'omega_rift') {
+      // [Stage 20 차원 파괴자 오메가] 보라/진홍 차원 균열 유성 폭발
+      ctx.globalCompositeOperation = 'lighter'
+      const r = hi.radius * (0.38 + prog * 0.85)
+      const rg = ctx.createRadialGradient(0, 0, 4, 0, 0, r)
+      rg.addColorStop(0, 'rgba(255, 255, 255, 0.88)')
+      rg.addColorStop(0.35, hi.coreColor)
+      rg.addColorStop(0.68, hi.color)
+      rg.addColorStop(1, 'rgba(0, 0, 0, 0)')
+      ctx.fillStyle = rg
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.fill()
+
+      // Rotating dimensional fracture ring
+      ctx.save()
+      ctx.rotate(prog * Math.PI * 2.2)
+      ctx.strokeStyle = hi.coreColor
+      ctx.lineWidth = Math.max(1.6, 3.6 * p)
+      ctx.setLineDash([12, 7])
+      ctx.beginPath()
+      ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.setLineDash([])
+      ctx.restore()
+    } else if (hi.kind === 'divine_pillar') {
+      // [플레이어 필살기: 여신의 축복] 하늘에서 쏟아지는 에메랄드·황금 치유의 빛기둥
+      ctx.globalCompositeOperation = 'lighter'
+      const w = hi.radius * (0.52 + Math.sin(prog * Math.PI) * 0.45)
+      const colGrad = ctx.createLinearGradient(-w, 0, w, 0)
+      colGrad.addColorStop(0, 'rgba(52, 211, 153, 0)')
+      colGrad.addColorStop(0.28, 'rgba(52, 211, 153, 0.72)')
+      colGrad.addColorStop(0.5, 'rgba(255, 251, 235, 0.96)')
+      colGrad.addColorStop(0.72, 'rgba(253, 224, 71, 0.72)')
+      colGrad.addColorStop(1, 'rgba(253, 224, 71, 0)')
+      ctx.fillStyle = colGrad
+      ctx.fillRect(-w, -420, w * 2, 428)
+
+      ctx.save()
+      ctx.scale(1, 0.34)
+      ctx.strokeStyle = 'rgba(110, 231, 183, 0.85)'
+      ctx.lineWidth = Math.max(2, 5 * p)
+      ctx.beginPath()
+      ctx.arc(0, 0, hi.radius * (0.65 + prog * 0.65), 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
     }
 
     ctx.restore()
@@ -1196,6 +1704,15 @@ export function renderBattlefield(
     ctx.strokeText(ft.text, ft.x, ft.y)
     ctx.fillStyle = ft.color
     ctx.fillText(ft.text, ft.x, ft.y)
+    ctx.restore()
+  }
+
+  // 15.5. Meteor Strike Eclipse Darkening (0.15s full-screen dramatic shadow)
+  if (sim.meteorDarkenTimer > 0.005) {
+    ctx.save()
+    const darkAlpha = Math.min(0.68, (sim.meteorDarkenTimer / 0.16) * 0.68)
+    ctx.fillStyle = `rgba(6, 5, 22, ${darkAlpha.toFixed(3)})`
+    ctx.fillRect(-bleedX, -bleedY, WORLD_WIDTH + bleedX * 2, WORLD_HEIGHT + bleedY * 2)
     ctx.restore()
   }
 

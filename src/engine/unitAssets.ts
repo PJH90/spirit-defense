@@ -2,24 +2,48 @@ import type { EnemyId, UnitId } from '../types/game'
 
 export const UNIT_IMAGE_PATHS: Record<UnitId, string> = {
   water_jelly: '/assets/units/unit_jelly.png',
+  unit_acorn: '/assets/units/unit_acorn.png',
+  unit_firefly: '/assets/units/unit_firefly.png',
+  unit_mushroom: '/assets/units/unit_mushroom.png',
   pebble_shield: '/assets/units/unit_pebble.png',
+  unit_ember: '/assets/units/unit_ember.png',
+  unit_coral: '/assets/units/unit_coral.png',
   lightning_fox: '/assets/units/unit_fox.png',
+  unit_hawk: '/assets/units/unit_hawk.png',
   galaxy_whale: '/assets/units/unit_whale.png',
+  unit_tortoise: '/assets/units/unit_tortoise.png',
   time_goddess: '/assets/units/unit_goddess.png',
+  unit_dragon: '/assets/units/unit_dragon.png',
 }
 
 export const UNIT_SHEET_PATHS: Partial<Record<UnitId, string>> = {
   water_jelly: '/assets/units/unit_jelly_sheet.png',
+  unit_acorn: '/assets/unit_acorn_sheet.png',
+  unit_firefly: '/assets/unit_firefly_sheet.png',
+  unit_mushroom: '/assets/unit_mushroom_sheet.png',
   pebble_shield: '/assets/units/unit_pebble_sheet.png',
+  unit_ember: '/assets/unit_ember_sheet.png',
+  unit_coral: '/assets/unit_coral_sheet.png',
   lightning_fox: '/assets/units/unit_fox_sheet.png',
+  unit_hawk: '/assets/unit_hawk_sheet.png',
+  unit_tortoise: '/assets/unit_tortoise_sheet.png',
   time_goddess: '/assets/units/unit_goddess_sheet.png',
+  unit_dragon: '/assets/unit_dragon_sheet.png',
 }
 
 export const UNIT_SHEET_FRAMES: Partial<Record<UnitId, number>> = {
   water_jelly: 8,
+  unit_acorn: 8,
+  unit_firefly: 8,
+  unit_mushroom: 8,
   pebble_shield: 8,
+  unit_ember: 8,
+  unit_coral: 8,
   lightning_fox: 8,
+  unit_hawk: 8,
+  unit_tortoise: 8,
   time_goddess: 8,
+  unit_dragon: 8,
 }
 
 export const ENEMY_IMAGE_PATHS: Record<EnemyId, string> = {
@@ -27,11 +51,18 @@ export const ENEMY_IMAGE_PATHS: Record<EnemyId, string> = {
   spiky_hog: '/assets/enemies/enemy_spiky_hog.png',
   dark_turtle: '/assets/enemies/enemy_dark_turtle.png',
   nightmare_bat: '/assets/enemies/enemy_nightmare_bat.png',
+  enemy_crystal_golem: '/assets/enemies/enemy_crystal_golem.png',
+  enemy_fire_imp: '/assets/enemies/enemy_fire_imp.png',
+  enemy_sky_warden: '/assets/enemies/enemy_sky_warden.png',
   boss_cloud_king: '/assets/enemies/boss_cloud_king.png',
   boss_iron_shell: '/assets/enemies/boss_iron_shell.png',
   boss_clockwork_golem: '/assets/enemies/boss_clockwork_golem.png',
   boss_star_eater: '/assets/enemies/boss_star_eater.png',
   boss_void_emperor: '/assets/enemies/boss_void_emperor.png',
+  boss_crystal_lord: '/assets/enemies/enemy_crystal_golem.png',
+  boss_hydra: '/assets/enemies/boss_hydra.png',
+  boss_colossus: '/assets/enemies/boss_colossus.png',
+  boss_omega: '/assets/enemies/boss_omega.png',
 }
 
 export const ENEMY_SHEET_PATHS: Partial<Record<EnemyId, string>> = {
@@ -39,11 +70,18 @@ export const ENEMY_SHEET_PATHS: Partial<Record<EnemyId, string>> = {
   spiky_hog: '/assets/enemies/enemy_spiky_hog_sheet.png',
   dark_turtle: '/assets/enemies/enemy_dark_turtle_sheet.png',
   nightmare_bat: '/assets/enemies/enemy_nightmare_bat_sheet.png',
+  enemy_crystal_golem: '/assets/enemy_crystal_golem_sheet.png',
+  enemy_fire_imp: '/assets/enemy_fire_imp_sheet.png',
+  enemy_sky_warden: '/assets/enemy_sky_warden_sheet.png',
   boss_cloud_king: '/assets/enemies/boss_cloud_king_sheet.png',
   boss_iron_shell: '/assets/enemies/boss_iron_shell_sheet.png',
   boss_clockwork_golem: '/assets/enemies/boss_clockwork_golem_sheet.png',
   boss_star_eater: '/assets/enemies/boss_star_eater_sheet.png',
   boss_void_emperor: '/assets/enemies/boss_void_emperor_sheet.png',
+  boss_crystal_lord: '/assets/enemy_crystal_golem_sheet.png',
+  boss_hydra: '/assets/boss_hydra_sheet.png',
+  boss_colossus: '/assets/boss_colossus_sheet.png',
+  boss_omega: '/assets/boss_omega_sheet.png',
 }
 
 export const ENEMY_SHEET_FRAMES: Partial<Record<EnemyId, number>> = {
@@ -51,11 +89,18 @@ export const ENEMY_SHEET_FRAMES: Partial<Record<EnemyId, number>> = {
   spiky_hog: 8,
   dark_turtle: 8,
   nightmare_bat: 4,
+  enemy_crystal_golem: 4,
+  enemy_fire_imp: 4,
+  enemy_sky_warden: 4,
   boss_cloud_king: 4,
   boss_iron_shell: 4,
   boss_clockwork_golem: 4,
   boss_star_eater: 4,
   boss_void_emperor: 4,
+  boss_crystal_lord: 4,
+  boss_hydra: 4,
+  boss_colossus: 4,
+  boss_omega: 4,
 }
 
 export type BaseAssetId =
@@ -75,14 +120,41 @@ export const BASE_IMAGE_PATHS: Record<BaseAssetId, string> = {
   dark_gate_destroyed: '/assets/bases/dark_gate_destroyed.png',
 }
 
-export type BgThemeId = 'meadow_day' | 'sunset_fortress' | 'twilight_shadow' | 'aurora_void'
+export type BgThemeId =
+  | 'meadow_day'
+  | 'sunset_fortress'
+  | 'twilight_shadow'
+  | 'aurora_void'
+  | 'crystal_cave'
+  | 'volcano_gorge'
+  | 'sky_temple'
+  | 'astral_rift'
 
-export type VfxAssetId = 'fx_chrono_circle' | 'fx_void_vortex' | 'fx_starlight_flare'
+export type VfxAssetId =
+  | 'fx_chrono_circle'
+  | 'fx_void_vortex'
+  | 'fx_starlight_flare'
+  | 'fx_acorn_dash'
+  | 'fx_ember_spikes'
+  | 'fx_hawk_tornado'
+  | 'fx_tortoise_shield'
+  | 'fx_dragon_breath'
+  | 'fx_firefly_spark'
+  | 'fx_mushroom_spore'
+  | 'fx_coral_wave'
 
 export const VFX_IMAGE_PATHS: Record<VfxAssetId, string> = {
   fx_chrono_circle: '/assets/vfx/fx_chrono_circle.png',
   fx_void_vortex: '/assets/vfx/fx_void_vortex.png',
   fx_starlight_flare: '/assets/vfx/fx_starlight_flare.png',
+  fx_acorn_dash: '/assets/fx_acorn_dash.png',
+  fx_ember_spikes: '/assets/fx_ember_spikes.png',
+  fx_hawk_tornado: '/assets/fx_hawk_tornado.png',
+  fx_tortoise_shield: '/assets/fx_tortoise_shield.png',
+  fx_dragon_breath: '/assets/fx_dragon_breath.png',
+  fx_firefly_spark: '/assets/fx_firefly_spark.png',
+  fx_mushroom_spore: '/assets/fx_mushroom_spore.png',
+  fx_coral_wave: '/assets/fx_coral_wave.png',
 }
 
 export const BG_IMAGE_PATHS: Record<BgThemeId, string> = {
@@ -90,6 +162,10 @@ export const BG_IMAGE_PATHS: Record<BgThemeId, string> = {
   sunset_fortress: '/assets/backgrounds/bg_sunset_fortress.png',
   twilight_shadow: '/assets/backgrounds/bg_twilight_shadow.png',
   aurora_void: '/assets/backgrounds/bg_aurora_void.png',
+  crystal_cave: '/assets/bg_crystal_cave.png',
+  volcano_gorge: '/assets/bg_volcano_gorge.png',
+  sky_temple: '/assets/bg_sky_temple.png',
+  astral_rift: '/assets/bg_astral_rift.png',
 }
 
 export interface ProcessedSpriteAsset {
@@ -178,12 +254,16 @@ export function getBaseAsset(baseId: BaseAssetId): ProcessedSpriteAsset | null {
 }
 
 export function getStageBgTheme(stage: number): BgThemeId {
-  // Region 1 (1-2): 아침 정령 초원 | Region 2 (3-5): 노을 협곡 요새
-  // Region 3 (6-8): 황혼 별빛 그림자 숲 | Region 4 (9-10): 오로라와 심연의 별빛 평원
+  // 제1부: 1-2 초원 | 3-5 노을 협곡 | 6-8 지하 수정 동굴 | 9-10 붉은 용암 화산 협곡
+  // 제2부: 11-13 황혼 그림자 숲 | 14-16 천공 유적 신전 | 17-19 오로라 심연 평원 | 20 우주 성좌 결전장
   if (stage <= 2) return 'meadow_day'
   if (stage <= 5) return 'sunset_fortress'
-  if (stage <= 8) return 'twilight_shadow'
-  return 'aurora_void'
+  if (stage <= 8) return 'crystal_cave'
+  if (stage <= 10) return 'volcano_gorge'
+  if (stage <= 13) return 'twilight_shadow'
+  if (stage <= 16) return 'sky_temple'
+  if (stage <= 19) return 'aurora_void'
+  return 'astral_rift'
 }
 
 export function getBackgroundAsset(stage: number): ProcessedBackgroundAsset | null {
@@ -687,7 +767,11 @@ export function preloadAllUnitAssets(): Promise<void> {
       try {
         const frameCount = ENEMY_SHEET_FRAMES[enemyId] ?? 4
         const ghostColors: [string, string] | undefined =
-          enemyId === 'spiky_hog' ? ['#9333ea', '#fb923c'] : undefined
+          enemyId === 'spiky_hog'
+            ? ['#9333ea', '#fb923c']
+            : enemyId === 'enemy_fire_imp'
+              ? ['#dc2626', '#fb923c']
+              : undefined
         enemySheetCache[enemyId] = processNormalizedSpriteSheet(img, frameCount, true, ghostColors)
         notifyListeners()
       } catch {

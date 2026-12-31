@@ -81,12 +81,17 @@ export function TopHud({
             </div>
           </div>
 
-          {/* Star Shards Counter */}
+          {/* Gold & Glowing Purple Star Shards Counters */}
+          <div className="short-hide hidden items-center gap-1 rounded-xl border border-amber-300/35 bg-[#152035] px-2 py-1 text-xs font-bold text-amber-200 md:flex sm:px-2.5 sm:py-1.5 sm:text-sm">
+            <span className="text-[11px] text-amber-300">G</span>
+            <span className="tabular-nums">{saveData.gold.toLocaleString()}</span>
+          </div>
+
           <div
-            className="flex items-center gap-1 rounded-xl border border-amber-300/30 bg-[#152035] px-2 py-1 text-xs font-bold text-amber-200 sm:px-2.5 sm:py-1.5 sm:text-sm"
-            title="영구 재화: 별조각 (도감 & 성소 축복에 사용)"
+            className="flex items-center gap-1 rounded-xl border border-fuchsia-400/50 bg-[#1d1236] px-2 py-1 text-xs font-extrabold text-fuchsia-200 shadow-[0_0_12px_rgba(192,132,252,0.3)] sm:px-2.5 sm:py-1.5 sm:text-sm"
+            title="영구 재화: 별빛 조각 (별빛 소환 가챠 & 성소 축복에 사용)"
           >
-            <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300 sm:h-4 sm:w-4" />
+            <Star className="h-3.5 w-3.5 fill-fuchsia-300 text-fuchsia-200 drop-shadow-[0_0_5px_rgba(232,121,249,0.85)] sm:h-4 sm:w-4" />
             <span className="tabular-nums">{totalShards.toLocaleString()}</span>
           </div>
         </div>

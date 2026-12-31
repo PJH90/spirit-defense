@@ -1,9 +1,11 @@
-import { ArrowUpCircle, Award, Droplets, Heart, Info, Lock, Shield, Sparkles, Star, Swords, X } from 'lucide-react'
+import { ArrowUpCircle, Award, ChevronLeft, ChevronRight, Droplets, Heart, Info, Lock, Shield, Sparkles, Star, Swords, X } from 'lucide-react'
 import { useState } from 'react'
 import { RARITY_STYLES, UNIT_MAP, UNITS } from '../data/units'
 import { getShrineUpgradeCost } from '../engine/storage'
 import type { SaveData, ShrineUpgrades, UnitId } from '../types/game'
 import { UnitPortrait } from './UnitPortrait'
+
+const CODEX_PAGE_SIZE = 5
 
 interface CodexModalProps {
   saveData: SaveData
@@ -57,8 +59,12 @@ const SHRINE_ITEMS: Array<{
 
 export function CodexModal({ saveData, onClose, onBuyShrine }: CodexModalProps) {
   const [selectedUnitId, setSelectedUnitId] = useState<UnitId | null>(null)
+  const [page, setPage] = useState(0)
   const discoveredCount = UNITS.filter((u) => saveData.codex[u.id]?.discovered).length
   const selectedUnit = selectedUnitId ? UNIT_MAP[selectedUnitId] : null
+  const totalPages = Math.max(1, Math.ceil(UNITS.length / CODEX_PAGE_SIZE))
+  const safePage = Math.min(page, totalPages - 1)
+  const pagedUnits = UNITS.slice(safePage * CODEX_PAGE_SIZE, (safePage + 1) * CODEX_PAGE_SIZE)
 
   return (
     <div
@@ -76,8 +82,8 @@ export function CodexModal({ saveData, onClose, onBuyShrine }: CodexModalProps) 
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 text-xs font-bold text-amber-200 sm:px-3 sm:py-1.5 sm:text-sm">
-              <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300 sm:h-4 sm:w-4" />
+            <div className="flex items-center gap-1.5 rounded-xl border border-fuchsia-400/55 bg-fuchsia-950/55 px-2.5 py-1 text-xs font-extrabold text-fuchsia-100 shadow-[0_0_12px_rgba(192,132,252,0.3)] sm:px-3 sm:py-1.5 sm:text-sm">
+              <Star className="h-3.5 w-3.5 fill-fuchsia-300 text-fuchsia-200 sm:h-4 sm:w-4" />
               <span className="tabular-nums">{saveData.starShards.toLocaleString()}</span>
             </div>
 
@@ -94,18 +100,54 @@ export function CodexModal({ saveData, onClose, onBuyShrine }: CodexModalProps) 
 
         {/* Scrollable Content */}
         <div className="overflow-y-auto p-3.5 game-scroll sm:p-5">
-          {/* Compact 5-Tier Unit Encyclopedia Tiles (Portrait + Name, tap for details) */}
+          {/* Compact 5-Tier Unit Encyclopedia Tiles (5 per page, tap for details) */}
           <div>
-            <div className="mb-2 flex items-center justify-between text-xs font-bold text-amber-200 sm:text-sm">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-amber-200 sm:text-sm">
               <span className="flex items-center gap-1.5">
                 <Shield className="h-4 w-4" />
                 <span>정령 & 수호신 도감 (터치하여 상세 보기)</span>
               </span>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage === 0}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-slate-600 bg-slate-800/90 text-slate-200 transition hover:border-amber-300/60 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }).map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setPage(idx)}
+                      className={`h-7 min-w-[26px] cursor-pointer rounded-lg border px-1.5 text-[11px] font-extrabold transition ${
+                        safePage === idx
+                          ? 'border-amber-300 bg-amber-500/30 text-amber-100'
+                          : 'border-slate-700 bg-slate-900/80 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages - 1}
+                  onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-slate-600 bg-slate-800/90 text-slate-200 transition hover:border-amber-300/60 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 sm:gap-2.5">
-              {UNITS.map((unit) => {
+              {pagedUnits.map((unit) => {
                 const entry = saveData.codex[unit.id] ?? { discovered: false, summonCount: 0 }
                 const unlocked = saveData.unlockedUnits.includes(unit.id)
+                const transcendence = saveData.unitTranscendence?.[unit.id] ?? 0
                 const style = RARITY_STYLES[unit.rarity]
 
                 return (
@@ -120,9 +162,16 @@ export function CodexModal({ saveData, onClose, onBuyShrine }: CodexModalProps) 
                       unlocked ? 'bg-[#142036]' : 'bg-slate-950/90'
                     }`}
                   >
-                    <span className={`rounded border px-1.5 py-0.5 text-[9px] font-black ${style.badgeClass}`}>
-                      {unit.rarityLabel}
-                    </span>
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className={`rounded border px-1.5 py-0.5 text-[9px] font-black ${style.badgeClass}`}>
+                        {unit.rarityLabel}
+                      </span>
+                      {unlocked && transcendence > 0 && (
+                        <span className="rounded bg-fuchsia-500/30 px-1 py-0.5 text-[9px] font-black text-fuchsia-200">
+                          ★{transcendence}
+                        </span>
+                      )}
+                    </div>
 
                     <div
                       style={
@@ -305,6 +354,7 @@ export function CodexModal({ saveData, onClose, onBuyShrine }: CodexModalProps) 
       {selectedUnit && (() => {
         const unlocked = saveData.unlockedUnits.includes(selectedUnit.id)
         const entry = saveData.codex[selectedUnit.id] ?? { discovered: false, summonCount: 0 }
+        const transcendence = saveData.unitTranscendence?.[selectedUnit.id] ?? 0
         const style = RARITY_STYLES[selectedUnit.rarity]
         return (
           <div
@@ -346,6 +396,11 @@ export function CodexModal({ saveData, onClose, onBuyShrine }: CodexModalProps) 
                       <h3 className="font-display text-lg text-white sm:text-xl">
                         {unlocked ? selectedUnit.name : `${selectedUnit.name} (???)`}
                       </h3>
+                      {unlocked && transcendence > 0 && (
+                        <span className="rounded border border-fuchsia-400/60 bg-fuchsia-500/25 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200">
+                          초월 ★{transcendence} (+{transcendence * 5}%)
+                        </span>
+                      )}
                     </div>
                     <button
                       type="button"

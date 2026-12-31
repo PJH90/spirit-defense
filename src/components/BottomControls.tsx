@@ -1,44 +1,42 @@
-import { ArrowUpCircle, Droplets, Lock, Sparkles } from 'lucide-react'
+import { ArrowUpCircle, Droplets, Flame, HeartHandshake, Lock, Sparkles } from 'lucide-react'
 import { MANA_SPRING_LEVELS, RARITY_STYLES, UNIT_MAP } from '../data/units'
-import type { HudSnapshot, UnitId } from '../types/game'
+import type { ActiveUltimateId, HudSnapshot, UnitId } from '../types/game'
 import { UnitPortrait } from './UnitPortrait'
 
 interface BottomControlsProps {
   hud: HudSnapshot
   equippedDeck: UnitId[]
   unitLevels: Record<UnitId, number>
+  unitTranscendence: Record<UnitId, number>
   onSummon: (unitId: UnitId) => void
   onUpgradeMana: () => void
+  onCastUltimate: (kind: ActiveUltimateId) => void
 }
 
 export function BottomControls({
   hud,
   equippedDeck,
   unitLevels,
+  unitTranscendence,
   onSummon,
   onUpgradeMana,
+  onCastUltimate,
 }: BottomControlsProps) {
   const manaPct = Math.max(0, Math.min(100, (hud.mana / Math.max(1, hud.maxMana)) * 100))
+  const divinePct = Math.max(0, Math.min(100, hud.divineGauge ?? 0))
+  const canCastUltimate = hud.phase === 'playing' && !hud.isPaused && divinePct >= 100
   const canUpgradeMana =
     hud.phase === 'playing' &&
     !hud.isPaused &&
     hud.manaUpgradeCost !== null &&
     hud.mana >= hud.manaUpgradeCost
-
-  const hintUnitMap: Partial<Record<number, UnitId>> = {
-    1: 'lightning_fox',
-    3: 'galaxy_whale',
-    4: 'time_goddess',
-  }
-  const gatedUnit = hintUnitMap[hud.manaLevel]
-  const safeManaHint =
-    gatedUnit && !equippedDeck.includes(gatedUnit) ? '마나 최대치·회복량 증가' : hud.manaNextHint
+  const safeManaHint = hud.manaNextHint
 
   return (
     <section className="short-bottom-wrap relative z-20 w-full shrink-0 px-2.5 pt-1 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] sm:px-4">
       <div className="short-bottom-panel hud-panel mx-auto flex max-w-[1360px] flex-row items-stretch gap-2 rounded-2xl p-2 sm:gap-2.5 sm:p-2.5">
         {/* Left: Touch-optimized Mana Spring Gauge + Upgrade Button */}
-        <div className="short-mana-box flex w-[184px] shrink-0 flex-col justify-between gap-1.5 rounded-xl border border-sky-400/35 bg-[#142036] p-2 sm:w-[224px] sm:p-2.5 lg:w-[258px]">
+        <div className="short-mana-box flex w-[166px] shrink-0 flex-col justify-between gap-1.5 rounded-xl border border-sky-400/35 bg-[#142036] p-2 sm:w-[208px] sm:p-2.5 lg:w-[238px]">
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-1">
               <span className="flex items-center gap-1 text-[10px] font-bold text-sky-200 sm:text-xs">
@@ -107,7 +105,7 @@ export function BottomControls({
           </button>
         </div>
 
-        {/* Right: 5 Wide Touch-Friendly Equipped Deck Summon Slots */}
+        {/* Center: 5 Wide Touch-Friendly Equipped Deck Summon Slots */}
         <div className="grid flex-1 grid-cols-5 gap-1.5 sm:gap-2">
           {Array.from({ length: 5 }).map((_, slotIdx) => {
             const unitId = equippedDeck[slotIdx]
@@ -125,6 +123,7 @@ export function BottomControls({
 
             const unit = UNIT_MAP[unitId]
             const unitLv = unitLevels[unitId] ?? 1
+            const unitTr = unitTranscendence[unitId] ?? 0
             const style = RARITY_STYLES[unit.rarity]
             const cost = hud.unitCosts[unit.id]
             const cd = hud.unitCooldowns[unit.id]
@@ -160,7 +159,7 @@ export function BottomControls({
                     ? 'cursor-pointer hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 active:scale-95'
                     : 'cursor-not-allowed opacity-75 saturate-[0.65]'
                 }`}
-                title={`${unit.name} Lv.${unitLv} (${unit.rarityLabel}${unit.maxActive !== null ? ` · 전장 최대 ${unit.maxActive}마리` : ''}) - ${unit.specialName}: ${unit.specialDesc}`}
+                title={`${unit.name} Lv.${unitLv}${unitTr > 0 ? ` ★${unitTr}` : ''} (${unit.rarityLabel}${unit.maxActive !== null ? ` · 전장 최대 ${unit.maxActive}마리` : ''}) - ${unit.specialName}: ${unit.specialDesc}`}
               >
                 {/* High-tier shimmering highlight sweep when ready! */}
                 {isAffordable && isHighTier && (
@@ -169,7 +168,7 @@ export function BottomControls({
                   </div>
                 )}
 
-                {/* Top Row: Rarity + Level Badge & Pop Cap / Hotkey */}
+                {/* Top Row: Rarity + Level/Transcendence Badge & Pop Cap / Hotkey */}
                 <div className="relative z-10 flex w-full items-center justify-between gap-0.5">
                   <div className="flex items-center gap-0.5">
                     <span
@@ -177,8 +176,9 @@ export function BottomControls({
                     >
                       {unit.rarityShort}
                     </span>
-                    <span className="rounded bg-black/40 px-1 py-0.5 text-[9px] font-extrabold text-amber-200 leading-none">
+                    <span className="rounded bg-black/40 px-1 py-0.5 text-[9px] font-extrabold leading-none text-amber-200">
                       Lv.{unitLv}
+                      {unitTr > 0 && <span className="ml-0.5 text-fuchsia-300">★{unitTr}</span>}
                     </span>
                   </div>
                   <div className="flex items-center gap-1">
@@ -261,6 +261,81 @@ export function BottomControls({
               </button>
             )
           })}
+        </div>
+
+        {/* Right: Independent Player Active Ultimates Panel (Divine Gauge 0~100%) */}
+        <div className="short-ult-box flex w-[132px] shrink-0 flex-col justify-between gap-1 rounded-xl border border-amber-300/40 bg-[#191532] p-1.5 sm:w-[162px] sm:p-2 lg:w-[186px]">
+          <div>
+            <div className="flex items-center justify-between gap-1 text-[9px] font-extrabold sm:text-[11px]">
+              <span className="flex items-center gap-0.5 text-amber-200">
+                <Sparkles className="h-3 w-3 text-amber-300" />
+                <span>신성 필살기</span>
+              </span>
+              <span
+                className={`tabular-nums ${
+                  divinePct >= 100 ? 'animate-pulse text-yellow-200' : 'text-fuchsia-200'
+                }`}
+              >
+                {divinePct}%
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-900 sm:h-2">
+              <div
+                className={`h-full rounded-full transition-all duration-150 ${
+                  divinePct >= 100
+                    ? 'bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-400'
+                    : 'bg-gradient-to-r from-fuchsia-600 via-purple-400 to-amber-300'
+                }`}
+                style={{ width: `${divinePct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-1 sm:gap-1.5">
+            {/* Ultimate 1: Meteor Strike */}
+            <button
+              id="btn-ult-meteor"
+              type="button"
+              disabled={!canCastUltimate}
+              onClick={() => onCastUltimate('meteor_strike')}
+              title="천벌의 별빛 유성 (단축키 E): 암전 후 거대 별빛 유성 5개 낙하 · 전체 적 광역 피해 + 1.5초 기절"
+              className={`short-ult-btn flex min-h-[30px] w-full items-center justify-between gap-1 rounded-lg border px-1.5 py-1 text-left transition sm:min-h-[34px] sm:px-2 ${
+                canCastUltimate
+                  ? 'animate-ult-ready cursor-pointer border-amber-200 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white hover:brightness-110'
+                  : 'cursor-not-allowed border-slate-700/70 bg-slate-900/70 text-slate-400'
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-1 text-[10px] font-extrabold leading-none sm:text-[11px]">
+                <Flame className="h-3 w-3 shrink-0 text-yellow-200 sm:h-3.5 sm:w-3.5" />
+                <span className="truncate">별빛 유성</span>
+              </span>
+              <kbd className="web-only-kbd items-center justify-center rounded border border-white/25 bg-black/35 px-1 py-0.5 text-[8px] font-black leading-none text-amber-100">
+                E
+              </kbd>
+            </button>
+
+            {/* Ultimate 2: Divine Blessing */}
+            <button
+              id="btn-ult-blessing"
+              type="button"
+              disabled={!canCastUltimate}
+              onClick={() => onCastUltimate('divine_blessing')}
+              title="여신의 축복 (단축키 R): 출격 중인 모든 아군 체력 35% 즉시 회복 + 5초간 보호막 부여"
+              className={`short-ult-btn flex min-h-[30px] w-full items-center justify-between gap-1 rounded-lg border px-1.5 py-1 text-left transition sm:min-h-[34px] sm:px-2 ${
+                canCastUltimate
+                  ? 'animate-ult-ready cursor-pointer border-emerald-200 bg-gradient-to-r from-emerald-500 via-teal-500 to-amber-400 text-slate-950 hover:brightness-110'
+                  : 'cursor-not-allowed border-slate-700/70 bg-slate-900/70 text-slate-400'
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-1 text-[10px] font-extrabold leading-none sm:text-[11px]">
+                <HeartHandshake className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                <span className="truncate">여신 축복</span>
+              </span>
+              <kbd className="web-only-kbd items-center justify-center rounded border border-black/25 bg-black/25 px-1 py-0.5 text-[8px] font-black leading-none text-white">
+                R
+              </kbd>
+            </button>
+          </div>
         </div>
       </div>
     </section>

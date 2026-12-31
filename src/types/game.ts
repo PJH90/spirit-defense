@@ -2,21 +2,36 @@ export type Rarity = 'normal' | 'rare' | 'sr' | 'usr' | 'legendary'
 
 export type UnitId =
   | 'water_jelly'
+  | 'unit_acorn'
+  | 'unit_firefly'
+  | 'unit_mushroom'
   | 'pebble_shield'
+  | 'unit_ember'
+  | 'unit_coral'
   | 'lightning_fox'
+  | 'unit_hawk'
   | 'galaxy_whale'
+  | 'unit_tortoise'
   | 'time_goddess'
+  | 'unit_dragon'
 
 export type EnemyId =
   | 'ink_slime'
   | 'spiky_hog'
   | 'dark_turtle'
   | 'nightmare_bat'
+  | 'enemy_crystal_golem'
+  | 'enemy_fire_imp'
+  | 'enemy_sky_warden'
   | 'boss_cloud_king'
   | 'boss_iron_shell'
   | 'boss_clockwork_golem'
   | 'boss_star_eater'
   | 'boss_void_emperor'
+  | 'boss_crystal_lord'
+  | 'boss_hydra'
+  | 'boss_colossus'
+  | 'boss_omega'
 
 export type UnlockConditionType = 'starter' | 'stage_clear' | 'star_milestone' | 'gacha'
 
@@ -151,9 +166,13 @@ export interface UnitEntity {
   knockbackVel: number
   visualKnockbackOffset: number // purely visual spring-back offset
   hitResidueTimer: number // 0.4s lingering elemental hit residue
-  hitResidueKind: 'none' | 'electric' | 'water' | 'starlight' | 'fire' | 'void'
+  hitResidueKind: 'none' | 'electric' | 'water' | 'starlight' | 'fire' | 'void' | 'wind' | 'earth'
+  shieldHp: number
+  shieldMaxHp: number
+  shieldTimer: number
   isMoving: boolean
   stepTimer: number
+  attackCount?: number
 }
 
 export interface EnemyEntity {
@@ -181,15 +200,31 @@ export interface EnemyEntity {
   shardReward: number
   age: number
   freezeTimer: number // purple chronostasis freeze from Legendary
+  stunTimer: number // golden stun from Meteor Strike active ultimate
+  slowTimer: number // purple spore slow from Mushroom Spirit
   statusImmuneTimer: number // 6s CC immunity for bosses after freeze or strong knockback
+  burnTimer: number // 3s flame DoT from Ignis Dragon
+  burnDps: number
+  burnTickAccum: number
   knockbackVel: number
   visualKnockbackOffset: number
   hitResidueTimer: number
-  hitResidueKind: 'none' | 'electric' | 'water' | 'starlight' | 'fire' | 'void'
+  hitResidueKind: 'none' | 'electric' | 'water' | 'starlight' | 'fire' | 'void' | 'wind' | 'earth'
   isMoving: boolean
   stepTimer: number
+  isEnraged?: boolean // Omega boss below 50% HP enrage state
   primaryColor: string
   accentColor: string
+}
+
+export interface LavaPoolFx {
+  x: number
+  y: number
+  radius: number
+  dps: number
+  tickAccum: number
+  life: number
+  maxLife: number
 }
 
 export interface BossShockwaveFx {
@@ -222,7 +257,15 @@ export interface ProjectileFx {
   life: number
   maxLife: number
   arcHeight?: number
-  kind?: 'orb' | 'water_droplet' | 'star_meteor'
+  kind?:
+    | 'orb'
+    | 'water_droplet'
+    | 'firefly_bolt'
+    | 'star_meteor'
+    | 'tornado_blade'
+    | 'light_spear'
+    | 'hydra_fireball'
+    | 'omega_meteor'
 }
 
 export interface HitImpactFx {
@@ -244,6 +287,14 @@ export interface HitImpactFx {
     | 'shield_bash'
     | 'meteor_nebula'
     | 'chrono_pillar'
+    | 'wood_bonk'
+    | 'ember_thorns'
+    | 'tornado_slash'
+    | 'earth_wave'
+    | 'lava_breath'
+    | 'firefly_spark'
+    | 'mushroom_spore'
+    | 'coral_wave'
     | 'claw'
     | 'shield_ripple'
     | 'void_vortex'
@@ -252,6 +303,12 @@ export interface HitImpactFx {
     | 'boss_crimson_fist'
     | 'boss_nebula_blast'
     | 'boss_void_ray'
+    | 'crystal_shard'
+    | 'imp_fire_burst'
+    | 'crystal_spikes'
+    | 'colossus_laser'
+    | 'omega_rift'
+    | 'divine_pillar'
 }
 
 export interface Particle {
@@ -438,6 +495,7 @@ export interface HudSnapshot {
   unitActiveCounts: Record<UnitId, number>
   activeBoss: BossHudInfo | null
   timeStopRemaining: number
+  divineGauge: number // 0..100 player active ultimate gauge
   activeRelics: ActiveRelic[]
   relicChoices: RelicDef[]
   runShards: number
@@ -448,6 +506,24 @@ export interface HudSnapshot {
   tacticalHintText: string | null
   stageClearResult: StageClearResult | null
   summary: RunSummary | null
+}
+
+export type ActiveUltimateId = 'meteor_strike' | 'divine_blessing'
+
+export interface GachaPityState {
+  totalPulls: number
+  pullsSinceUr: number // Guaranteed UR+ at 30
+  pullsSinceLr: number // Guaranteed LR at 50
+}
+
+export interface GachaPullResult {
+  unitId: UnitId
+  rarity: Rarity
+  isNew: boolean
+  transcendenceBefore: number
+  transcendenceAfter: number
+  paybackShards: number
+  triggeredPity?: 'ur' | 'lr' | null
 }
 
 export interface CodexEntry {
@@ -468,6 +544,8 @@ export interface SaveData {
   stageFailures: Record<number, number>
   unlockedUnits: UnitId[]
   unitLevels: Record<UnitId, number>
+  unitTranscendence: Record<UnitId, number> // 0..5 (★0 to ★5)
+  gachaPity: GachaPityState
   equippedDeck: UnitId[]
   starShards: number
   bestWave: number

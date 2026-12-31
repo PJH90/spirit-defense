@@ -52,19 +52,35 @@ function getSmoothPingPongFrame(
 
 const EVOLUTION_DISPLAY_HEIGHT: Record<UnitId, number> = {
   water_jelly: 40,     // 일반
+  unit_acorn: 38,      // 일반
+  unit_firefly: 40,    // 일반
+  unit_mushroom: 42,   // 일반
   pebble_shield: 58,   // 레어
+  unit_ember: 56,      // 레어
+  unit_coral: 56,      // 레어
   lightning_fox: 80,   // 슈퍼레어
+  unit_hawk: 78,       // 슈퍼레어
   galaxy_whale: 128,   // 울트라레어
+  unit_tortoise: 122,  // 울트라레어
   time_goddess: 156,   // 전설
+  unit_dragon: 152,    // 전설
 }
 
 // Square cell display size for normalized sprite sheets
 const UNIT_SHEET_CELL_SIZE: Partial<Record<UnitId, number>> = {
   water_jelly: 54,
+  unit_acorn: 52,
+  unit_firefly: 54,
+  unit_mushroom: 56,
   pebble_shield: 63,
+  unit_ember: 64,
+  unit_coral: 64,
   lightning_fox: 102,
+  unit_hawk: 94,
   galaxy_whale: 142,
+  unit_tortoise: 136,
   time_goddess: 164,
+  unit_dragon: 164,
 }
 
 const ENEMY_SHEET_CELL_SIZE: Partial<Record<EnemyId, number>> = {
@@ -72,11 +88,18 @@ const ENEMY_SHEET_CELL_SIZE: Partial<Record<EnemyId, number>> = {
   spiky_hog: 102,
   dark_turtle: 132,
   nightmare_bat: 122,
+  enemy_crystal_golem: 138,
+  enemy_fire_imp: 104,
+  enemy_sky_warden: 128,
   boss_cloud_king: 200,
   boss_iron_shell: 214,
   boss_clockwork_golem: 232,
   boss_star_eater: 244,
   boss_void_emperor: 252,
+  boss_crystal_lord: 224,
+  boss_hydra: 248,
+  boss_colossus: 252,
+  boss_omega: 264,
 }
 
 export const ENEMY_DISPLAY_HEIGHT: Record<EnemyId, number> = {
@@ -84,11 +107,18 @@ export const ENEMY_DISPLAY_HEIGHT: Record<EnemyId, number> = {
   spiky_hog: 72,
   dark_turtle: 98,
   nightmare_bat: 92,
+  enemy_crystal_golem: 104,
+  enemy_fire_imp: 74,
+  enemy_sky_warden: 96,
   boss_cloud_king: 166,
   boss_iron_shell: 184,
   boss_clockwork_golem: 202,
   boss_star_eater: 212,
   boss_void_emperor: 218,
+  boss_crystal_lord: 196,
+  boss_hydra: 216,
+  boss_colossus: 222,
+  boss_omega: 232,
 }
 
 export function drawStarShape(
@@ -173,33 +203,75 @@ export function drawUnitSprite(
   isPortrait = false,
   isMoving = true,
 ): void {
-  const isRangedMagic = unitId === 'lightning_fox' || unitId === 'galaxy_whale' || unitId === 'time_goddess'
-  const isHighTier = unitId === 'galaxy_whale' || unitId === 'time_goddess' || unitId === 'lightning_fox'
+  const isRangedMagic =
+    unitId === 'unit_firefly' ||
+    unitId === 'lightning_fox' ||
+    unitId === 'unit_hawk' ||
+    unitId === 'galaxy_whale' ||
+    unitId === 'unit_tortoise' ||
+    unitId === 'time_goddess' ||
+    unitId === 'unit_dragon'
+  const isHighTier =
+    unitId === 'galaxy_whale' ||
+    unitId === 'unit_tortoise' ||
+    unitId === 'time_goddess' ||
+    unitId === 'unit_dragon' ||
+    unitId === 'lightning_fox' ||
+    unitId === 'unit_hawk'
 
-  // 1. Prefer normalized 4-frame continuous sprite sheet animation on the battlefield!
+  // 1. Prefer normalized 8-frame continuous sprite sheet animation on the battlefield!
   const sheetAsset = !isPortrait ? getUnitSpriteSheet(unitId) : null
   if (sheetAsset?.ready) {
     ctx.save()
     ctx.translate(x, y)
 
     const cellSize = UNIT_SHEET_CELL_SIZE[unitId] ?? EVOLUTION_DISPLAY_HEIGHT[unitId]
-    const isHoverUnit = unitId === 'galaxy_whale' || unitId === 'time_goddess'
+    const isHoverUnit =
+      unitId === 'unit_firefly' ||
+      unitId === 'galaxy_whale' ||
+      unitId === 'time_goddess' ||
+      unitId === 'unit_hawk' ||
+      unitId === 'unit_dragon'
     const fps =
-      unitId === 'lightning_fox'
+      unitId === 'lightning_fox' || unitId === 'unit_acorn'
         ? isMoving
           ? 12
           : 6
-        : unitId === 'pebble_shield'
+        : unitId === 'unit_firefly'
           ? isMoving
-            ? 8
-            : 0
-          : unitId === 'time_goddess'
+            ? 12
+            : 9
+          : unitId === 'unit_mushroom'
             ? isMoving
-              ? 8
-              : 6.5
-            : isMoving
-              ? 8
+              ? 10
               : 5
+            : unitId === 'unit_coral'
+              ? isMoving
+                ? 8
+                : 4.5
+              : unitId === 'unit_hawk'
+                ? isMoving
+                  ? 11
+                  : 8
+                : unitId === 'unit_dragon'
+                  ? isMoving
+                    ? 9.5
+                    : 7.5
+                  : unitId === 'pebble_shield' || unitId === 'unit_ember'
+                    ? isMoving
+                      ? 8.5
+                      : 0
+                    : unitId === 'unit_tortoise'
+                      ? isMoving
+                        ? 8
+                        : 4.5
+                      : unitId === 'time_goddess'
+                        ? isMoving
+                          ? 8
+                          : 6.5
+                        : isMoving
+                          ? 8
+                          : 5
 
     // Smooth ping-pong + sub-frame blend (planted stance Frame 1 when shielder stops to guard/strike)
     const sample =
@@ -240,9 +312,25 @@ export function drawUnitSprite(
         scaleX = 1 + land * 0.18
         scaleY = 1 - land * 0.14
       }
+    } else if (unitId === 'unit_acorn') {
+      // [N 새싹 도토리] 데굴데굴 통통 구르는 활기찬 돌진 모션
+      if (isMoving) {
+        const hop = Math.abs(Math.sin(time * 9.5))
+        offsetY = -hop * 7
+        tiltRad = Math.sin(time * 9.5) * ((7 * Math.PI) / 180)
+        scaleX = 1 + (1 - hop) * 0.08
+        scaleY = 1 - (1 - hop) * 0.06
+      }
     } else if (isHoverUnit) {
-      const hoverBase = unitId === 'galaxy_whale' ? -24 : -14
-      offsetY = hoverBase + Math.sin(time * 2.6) * 7
+      const hoverBase =
+        unitId === 'galaxy_whale'
+          ? -24
+          : unitId === 'unit_hawk'
+            ? -22
+            : unitId === 'unit_dragon'
+              ? -18
+              : -14
+      offsetY = hoverBase + Math.sin(time * (unitId === 'unit_hawk' ? 3.8 : 2.6)) * 7
       tiltRad = Math.sin(time * 1.9) * ((2.2 * Math.PI) / 180)
     }
 
@@ -253,12 +341,12 @@ export function drawUnitSprite(
         scaleX *= 1 + atkImpulse * 0.06
         scaleY *= 1 - atkImpulse * 0.04
       } else {
-        offsetX = atkImpulse * (unitId === 'water_jelly' ? 28 : 24)
+        offsetX = atkImpulse * (unitId === 'water_jelly' || unitId === 'unit_acorn' ? 28 : 24)
         tiltRad += atkImpulse * ((9 * Math.PI) / 180)
         scaleX *= 1 + atkImpulse * 0.13
         scaleY *= 1 - atkImpulse * 0.08
       }
-    } else if (!isMoving && unitId === 'pebble_shield') {
+    } else if (!isMoving && (unitId === 'pebble_shield' || unitId === 'unit_ember')) {
       // Subtle grounded breathing when braced
       scaleY = 1 + Math.sin(time * 3.5) * 0.02
       scaleX = 1 - Math.sin(time * 3.5) * 0.015
@@ -269,17 +357,28 @@ export function drawUnitSprite(
     ctx.scale(scaleX, scaleY)
 
     if (isHighTier) {
-      const auraR = cellSize * (unitId === 'time_goddess' ? 0.6 : 0.54)
+      const auraR = cellSize * (unitId === 'time_goddess' || unitId === 'unit_dragon' ? 0.6 : 0.54)
       const auraCy = -cellSize * 0.48
       const aura = ctx.createRadialGradient(0, auraCy, auraR * 0.14, 0, auraCy, auraR)
       if (unitId === 'time_goddess') {
         aura.addColorStop(0, 'rgba(255, 245, 196, 0.56)')
         aura.addColorStop(0.52, 'rgba(251, 191, 36, 0.26)')
         aura.addColorStop(1, 'rgba(244, 114, 182, 0)')
+      } else if (unitId === 'unit_dragon') {
+        aura.addColorStop(0, 'rgba(254, 215, 170, 0.54)')
+        aura.addColorStop(0.52, 'rgba(239, 68, 68, 0.28)')
+        aura.addColorStop(1, 'rgba(249, 115, 22, 0)')
       } else if (unitId === 'galaxy_whale') {
         aura.addColorStop(0, 'rgba(96, 165, 250, 0.5)')
         aura.addColorStop(0.58, 'rgba(167, 139, 250, 0.24)')
         aura.addColorStop(1, 'rgba(56, 189, 248, 0)')
+      } else if (unitId === 'unit_tortoise') {
+        aura.addColorStop(0, 'rgba(167, 243, 208, 0.48)')
+        aura.addColorStop(0.58, 'rgba(250, 204, 21, 0.22)')
+        aura.addColorStop(1, 'rgba(16, 185, 129, 0)')
+      } else if (unitId === 'unit_hawk') {
+        aura.addColorStop(0, 'rgba(110, 231, 183, 0.34)')
+        aura.addColorStop(1, 'rgba(52, 211, 153, 0)')
       } else {
         aura.addColorStop(0, 'rgba(251, 191, 36, 0.34)')
         aura.addColorStop(1, 'rgba(56, 189, 248, 0)')
@@ -319,6 +418,20 @@ export function drawUnitSprite(
       }
     }
 
+    // [LR] 이그니스 드래곤: 날개 주변에 피어오르는 불꽃 엠버
+    if (unitId === 'unit_dragon') {
+      for (let i = 0; i < 4; i++) {
+        const phase = (time * 1.1 + i * 0.25) % 1
+        const ex = -cellSize * 0.14 - phase * cellSize * 0.34
+        const ey = -cellSize * 0.35 - phase * cellSize * 0.28 + Math.sin(time * 5 + i * 1.6) * 8
+        const ea = Math.sin(phase * Math.PI) * 0.85
+        ctx.fillStyle = i % 2 === 0 ? `rgba(251, 146, 60, ${ea})` : `rgba(253, 224, 71, ${ea})`
+        ctx.beginPath()
+        ctx.arc(ex, ey, 3.6 - phase * 1.8, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
     const sx = frameIdx * sheetAsset.frameWidth
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
@@ -351,14 +464,14 @@ export function drawUnitSprite(
       ctx.restore()
     }
 
-    // Foreground orbiting soft starlight lens flares for LEGEND Chronoa
-    if (unitId === 'time_goddess') {
+    // Foreground orbiting soft starlight lens flares for LEGEND Chronoa & Ignis Dragon
+    if (unitId === 'time_goddess' || unitId === 'unit_dragon') {
       for (let i = 0; i < 4; i++) {
         const a = time * 2.1 + (i * Math.PI * 2) / 4
         const ox = Math.cos(a) * cellSize * 0.42
         const oy = -cellSize * 0.48 + Math.sin(a) * cellSize * 0.14
         const fSize = 18 + Math.sin(time * 4 + i * 1.5) * 4
-        drawSoftFlare(ctx, ox, oy, fSize, 0.65, a * 0.5)
+        drawSoftFlare(ctx, ox, oy, fSize, 0.62, a * 0.5)
       }
     }
 
@@ -372,10 +485,15 @@ export function drawUnitSprite(
     ctx.save()
     ctx.translate(x, y)
 
-    const isHoverUnit = unitId === 'galaxy_whale' || unitId === 'time_goddess'
-    const isRunner = unitId === 'lightning_fox'
+    const isHoverUnit =
+      unitId === 'galaxy_whale' ||
+      unitId === 'time_goddess' ||
+      unitId === 'unit_hawk' ||
+      unitId === 'unit_dragon'
+    const isRunner = unitId === 'lightning_fox' || unitId === 'unit_acorn'
     const isJumper = unitId === 'water_jelly'
-    const isHeavyWalker = unitId === 'pebble_shield'
+    const isHeavyWalker =
+      unitId === 'pebble_shield' || unitId === 'unit_ember' || unitId === 'unit_tortoise'
 
     // Target height follows Evolution Tier hierarchy (or portrait fit)
     const targetH = isPortrait ? radius * 2.85 : EVOLUTION_DISPLAY_HEIGHT[unitId]
@@ -1147,67 +1265,103 @@ export function drawEnemySprite(
   hitFlash = 0,
   isFrozen = false,
   isMoving = true,
+  isEnraged = false,
 ): void {
   ctx.save()
   ctx.translate(x, y)
 
   const isHover =
     enemyId === 'nightmare_bat' ||
+    enemyId === 'enemy_sky_warden' ||
     enemyId === 'boss_star_eater' ||
-    enemyId === 'boss_void_emperor'
-  const isRunner = enemyId === 'spiky_hog'
+    enemyId === 'boss_void_emperor' ||
+    enemyId === 'boss_omega'
+  const isRunner = enemyId === 'spiky_hog' || enemyId === 'enemy_fire_imp'
   const isJumper = enemyId === 'ink_slime' || enemyId === 'boss_cloud_king'
   const isHeavyWalker =
     enemyId === 'dark_turtle' ||
+    enemyId === 'enemy_crystal_golem' ||
     enemyId === 'boss_iron_shell' ||
-    enemyId === 'boss_clockwork_golem'
+    enemyId === 'boss_clockwork_golem' ||
+    enemyId === 'boss_crystal_lord' ||
+    enemyId === 'boss_hydra' ||
+    enemyId === 'boss_colossus'
   const isRanged =
-    enemyId === 'nightmare_bat' || enemyId === 'boss_star_eater' || enemyId === 'boss_void_emperor'
+    enemyId === 'nightmare_bat' ||
+    enemyId === 'enemy_sky_warden' ||
+    enemyId === 'boss_star_eater' ||
+    enemyId === 'boss_void_emperor' ||
+    enemyId === 'boss_hydra' ||
+    enemyId === 'boss_colossus' ||
+    enemyId === 'boss_omega'
 
   const enemySheet = getEnemySpriteSheet(enemyId)
   if (enemySheet?.ready) {
     const cellSize = ENEMY_SHEET_CELL_SIZE[enemyId] ?? ENEMY_DISPLAY_HEIGHT[enemyId]
     const fps =
-      enemyId === 'spiky_hog'
+      enemyId === 'spiky_hog' || enemyId === 'enemy_fire_imp'
         ? isMoving
           ? 12
           : 6
-        : enemyId === 'dark_turtle' || enemyId === 'boss_iron_shell'
+        : enemyId === 'dark_turtle' ||
+            enemyId === 'enemy_crystal_golem' ||
+            enemyId === 'boss_iron_shell' ||
+            enemyId === 'boss_crystal_lord'
           ? isMoving
-            ? enemyId === 'dark_turtle'
+            ? enemyId === 'dark_turtle' || enemyId === 'enemy_crystal_golem'
               ? 7.5
               : 6.5
             : 0
-          : enemyId === 'boss_clockwork_golem'
+          : enemyId === 'boss_clockwork_golem' || enemyId === 'boss_colossus'
             ? isMoving
               ? 7
               : 4.5
-            : enemyId === 'nightmare_bat' || enemyId === 'boss_star_eater'
-              ? 8
-              : enemyId === 'boss_void_emperor'
+            : enemyId === 'boss_hydra'
+              ? isMoving
                 ? 7.5
-                : enemyId === 'boss_cloud_king'
-                  ? 7
-                  : isMoving
-                    ? 8
-                    : 5
+                : 5.5
+              : enemyId === 'nightmare_bat' ||
+                  enemyId === 'enemy_sky_warden' ||
+                  enemyId === 'boss_star_eater'
+                ? 8
+                : enemyId === 'boss_void_emperor' || enemyId === 'boss_omega'
+                  ? isEnraged
+                    ? 10.5
+                    : 7.5
+                  : enemyId === 'boss_cloud_king'
+                    ? 7
+                    : isMoving
+                      ? 8
+                      : 5
     const sample =
       isFrozen || fps <= 0
         ? {
-            frameA: enemyId === 'dark_turtle' || enemyId === 'boss_iron_shell' ? 1 : 0,
-            frameB: enemyId === 'dark_turtle' || enemyId === 'boss_iron_shell' ? 1 : 0,
+            frameA:
+              enemyId === 'dark_turtle' ||
+              enemyId === 'enemy_crystal_golem' ||
+              enemyId === 'boss_iron_shell' ||
+              enemyId === 'boss_crystal_lord'
+                ? 1
+                : 0,
+            frameB:
+              enemyId === 'dark_turtle' ||
+              enemyId === 'enemy_crystal_golem' ||
+              enemyId === 'boss_iron_shell' ||
+              enemyId === 'boss_crystal_lord'
+                ? 1
+                : 0,
             blend: 0,
           }
         : getSmoothPingPongFrame(time, fps, enemySheet.frameCount)
     let frameIdx = sample.frameA
 
     let hoverY =
-      enemyId === 'nightmare_bat'
-        ? -20 + (isFrozen ? 0 : Math.sin(time * 3.2) * 6.5)
+      enemyId === 'nightmare_bat' || enemyId === 'enemy_sky_warden'
+        ? -22 + (isFrozen ? 0 : Math.sin(time * 3.2) * 6.5)
         : enemyId === 'boss_star_eater'
           ? -24 + (isFrozen ? 0 : Math.sin(time * 2.4) * 7.5)
-          : enemyId === 'boss_void_emperor'
-            ? -18 + (isFrozen ? 0 : Math.sin(time * 2.2) * 6.5)
+          : enemyId === 'boss_void_emperor' || enemyId === 'boss_omega'
+            ? -20 + (isFrozen ? 0 : Math.sin(time * (isEnraged ? 3.8 : 2.2)) * 7)
             : 0
 
     const atkImpulse = attackAnim > 0 ? Math.pow(attackAnim, 0.55) * Math.sin(attackAnim * Math.PI) : 0
@@ -1257,12 +1411,29 @@ export function drawEnemySprite(
     ctx.scale(scaleX, scaleY)
 
     if (isBoss) {
-      const auraR = cellSize * 0.5
+      const auraR = cellSize * (isEnraged ? 0.64 : 0.52)
       const auraCy = -cellSize * 0.48
-      const bossGlow = ctx.createRadialGradient(0, auraCy, auraR * 0.16, 0, auraCy, auraR)
-      bossGlow.addColorStop(0, isFrozen ? 'rgba(192, 132, 252, 0.5)' : 'rgba(244, 63, 94, 0.36)')
-      bossGlow.addColorStop(0.62, isFrozen ? 'rgba(126, 34, 206, 0.22)' : 'rgba(126, 34, 206, 0.18)')
-      bossGlow.addColorStop(1, 'rgba(244, 63, 94, 0)')
+      const bossGlow = ctx.createRadialGradient(0, auraCy, auraR * 0.14, 0, auraCy, auraR)
+      if (isEnraged) {
+        // [Stage 20 차원 파괴자 오메가] 체력 50% 이하 분노 붉은 오라!
+        const pulse = 0.52 + Math.sin(time * 9) * 0.14
+        bossGlow.addColorStop(0, `rgba(254, 202, 202, ${pulse})`)
+        bossGlow.addColorStop(0.45, 'rgba(239, 68, 68, 0.48)')
+        bossGlow.addColorStop(0.78, 'rgba(185, 28, 28, 0.24)')
+        bossGlow.addColorStop(1, 'rgba(239, 68, 68, 0)')
+      } else if (enemyId === 'boss_crystal_lord') {
+        bossGlow.addColorStop(0, 'rgba(192, 132, 252, 0.5)')
+        bossGlow.addColorStop(0.55, 'rgba(34, 211, 238, 0.28)')
+        bossGlow.addColorStop(1, 'rgba(168, 85, 247, 0)')
+      } else if (enemyId === 'boss_colossus') {
+        bossGlow.addColorStop(0, 'rgba(254, 240, 138, 0.45)')
+        bossGlow.addColorStop(0.58, 'rgba(56, 189, 248, 0.24)')
+        bossGlow.addColorStop(1, 'rgba(250, 204, 21, 0)')
+      } else {
+        bossGlow.addColorStop(0, isFrozen ? 'rgba(192, 132, 252, 0.5)' : 'rgba(244, 63, 94, 0.36)')
+        bossGlow.addColorStop(0.62, isFrozen ? 'rgba(126, 34, 206, 0.22)' : 'rgba(126, 34, 206, 0.18)')
+        bossGlow.addColorStop(1, 'rgba(244, 63, 94, 0)')
+      }
       ctx.fillStyle = bossGlow
       ctx.beginPath()
       ctx.arc(0, auraCy, auraR, 0, Math.PI * 2)
@@ -1271,9 +1442,9 @@ export function drawEnemySprite(
 
     const sx = frameIdx * enemySheet.frameWidth
 
-    // [초고속 저글링 암살형] Spiky Hog 2-layer purple + orange sprint ghost trail (pre-baked offscreen silhouettes!)
+    // [초고속 저글링 암살형] Spiky Hog / Fire Imp 2-layer sprint ghost trail (pre-baked offscreen silhouettes!)
     if (
-      enemyId === 'spiky_hog' &&
+      (enemyId === 'spiky_hog' || enemyId === 'enemy_fire_imp') &&
       isMoving &&
       !isFrozen &&
       enemySheet.ghostSheetA &&

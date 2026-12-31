@@ -62,7 +62,7 @@ export function ResultModal({
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>
                   {summary.isVictory
-                    ? 'STAGE 10 최종 정복!'
+                    ? 'STAGE 20 최종 정복!'
                     : summary.isNewBestWave
                       ? '최고 스테이지 기록 경신!'
                       : `STAGE ${summary.waveReached} 전투 종료`}

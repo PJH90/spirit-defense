@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Coins, Map, RotateCcw, Sparkles, Star, Users, XCircle } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Coins, Crown, Map, RotateCcw, Sparkles, Star, Trophy, Users, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { MAX_STAGE } from '../data/enemies'
 import { UNIT_MAP } from '../data/units'
@@ -21,9 +21,74 @@ export function StageClearModal({
   onOpenDeck,
 }: StageClearModalProps) {
   const [unlockIdx, setUnlockIdx] = useState(0)
+  const [finaleDismissed, setFinaleDismissed] = useState(false)
   const showingUnlockFanfare = unlockIdx < result.newlyUnlockedUnits.length
   const currentUnlockId = showingUnlockFanfare ? result.newlyUnlockedUnits[unlockIdx] : null
   const currentUnlockUnit = currentUnlockId ? UNIT_MAP[currentUnlockId] : null
+
+  // Stage 20 Act 2 Finale Grand Celebration Popup!
+  if (result.stage === MAX_STAGE && !finaleDismissed && !showingUnlockFanfare) {
+    return (
+      <div
+        id="act2-finale-celebration"
+        className="safe-shell fixed inset-0 z-50 flex items-center justify-center bg-[#090d1f]/92 p-2.5 backdrop-blur-sm sm:p-4"
+      >
+        <div className="animate-modal-pop hud-panel relative flex max-h-[94dvh] w-full max-w-lg flex-col items-center overflow-y-auto rounded-3xl border-2 border-fuchsia-300/85 bg-gradient-to-b from-[#1f133b]/95 via-[#151835]/95 to-[#10182d]/95 p-5 text-center shadow-[0_0_65px_rgba(192,132,252,0.5)] game-scroll sm:p-7">
+          <div
+            className="pointer-events-none absolute top-4 h-40 w-40 animate-spin rounded-full border-4 border-dashed border-amber-300/40"
+            style={{ animationDuration: '16s' }}
+          />
+          <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-full border-2 border-amber-200 bg-gradient-to-b from-amber-400/35 to-fuchsia-500/35 shadow-[0_0_32px_rgba(253,224,71,0.55)]">
+            <Trophy className="h-10 w-10 text-amber-200 drop-shadow" />
+          </div>
+
+          <div className="relative z-10 mt-3 inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300/70 bg-fuchsia-500/25 px-3 py-0.5 text-[11px] font-extrabold text-fuchsia-100">
+            <Crown className="h-3.5 w-3.5 text-amber-300" />
+            <span>제2부: 심연과 천공의 영역 완결!</span>
+          </div>
+
+          <h2 className="font-display relative z-10 mt-2 text-2xl text-amber-100 drop-shadow sm:text-3xl">
+            STAGE 20 최종 완결 축하합니다!
+          </h2>
+          <p className="relative z-10 mt-1.5 max-w-md text-xs leading-relaxed text-slate-200 sm:text-sm">
+            우주 성좌 결전장에서 <strong className="text-fuchsia-200">차원 파괴자 오메가</strong>를 격파하고,
+            10명의 쪼꼬미 수호신과 함께 심연과 천공의 영역에 평화를 되찾았습니다!
+          </p>
+
+          <div className="relative z-10 mt-4 grid w-full grid-cols-2 gap-2.5">
+            <div className="flex flex-col items-center rounded-2xl border border-amber-300/60 bg-amber-950/45 px-3 py-2.5">
+              <div className="flex items-center gap-1 text-[11px] font-bold text-amber-200">
+                <Coins className="h-4 w-4 text-amber-300" />
+                <span>완결 특별 골드 보상</span>
+              </div>
+              <div className="font-display mt-0.5 text-xl text-amber-200 sm:text-2xl">
+                +{result.goldEarned.toLocaleString()} G
+              </div>
+            </div>
+            <div className="flex flex-col items-center rounded-2xl border border-fuchsia-300/60 bg-fuchsia-950/45 px-3 py-2.5">
+              <div className="flex items-center gap-1 text-[11px] font-bold text-fuchsia-200">
+                <Sparkles className="h-4 w-4 text-fuchsia-300" />
+                <span>우주 별조각 보석</span>
+              </div>
+              <div className="font-display mt-0.5 text-xl text-fuchsia-100 sm:text-2xl">
+                +{result.shardsEarned.toLocaleString()} ★
+              </div>
+            </div>
+          </div>
+
+          <button
+            id="btn-confirm-act2-finale"
+            type="button"
+            onClick={() => setFinaleDismissed(true)}
+            className="relative z-10 mt-4 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-amber-500 via-fuchsia-500 to-amber-500 py-2.5 font-display text-lg text-white shadow-lg transition hover:brightness-110 active:scale-95"
+          >
+            <Sparkles className="h-5 w-5" />
+            <span>영광의 보상 수령하기!</span>
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   if (showingUnlockFanfare && currentUnlockUnit) {
     const autoEquipped = result.autoEquippedUnits.includes(currentUnlockUnit.id)
@@ -100,8 +165,18 @@ export function StageClearModal({
             </div>
 
             <h2 className="font-display mt-1.5 text-xl text-amber-100 sm:text-3xl [@media(max-height:500px)]:text-lg">
-              {result.stage === MAX_STAGE ? '최종장 어둠의 문 완전 정복!' : '어둠의 문 파괴 성공!'}
+              {result.stage === MAX_STAGE
+                ? '제2부 우주 성좌 최종 정복!'
+                : result.stage === 10
+                  ? '제1부 정복! 제2부 영역 개방!'
+                  : '적 성문 파괴 성공!'}
             </h2>
+            {result.stage === 10 && (
+              <div className="mt-1 inline-flex items-center gap-1 rounded-full border border-fuchsia-300/60 bg-fuchsia-500/25 px-2.5 py-0.5 text-[11px] font-extrabold text-fuchsia-100">
+                <Sparkles className="h-3 w-3 text-fuchsia-200" />
+                <span>제2부: 심연과 천공의 영역 (STAGE 11~20) 해금!</span>
+              </div>
+            )}
 
             {/* 3-Star Rating Display */}
             <div className="my-2.5 flex items-center justify-center gap-2.5 [@media(max-height:500px)]:my-2">
